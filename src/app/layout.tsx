@@ -1,9 +1,26 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: '쉿크릿 크리스마스 — 겨울 밤 캠프파이어',
   description: '따뜻한 겨울 밤 모닥불 앞에서 시작되는 우리만의 비밀 성탄 마니또',
+  manifest: '/manifest.json',
+  icons: {
+    icon: [
+      { url: '/favicon.png', sizes: '64x64', type: 'image/png' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: '쉿크릿 크리스마스',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#091324',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
