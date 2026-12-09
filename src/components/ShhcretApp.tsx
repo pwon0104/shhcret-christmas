@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
-import { User, KeyRound, Sparkles, ArrowLeft } from 'lucide-react';
+import { User, KeyRound, Sparkles, ArrowLeft, Music2, Volume2, VolumeX } from 'lucide-react';
 import {
   CHARACTERS,
   LETTER_FONTS,
@@ -10,6 +10,7 @@ import {
   MISSIONS,
   SEAL_LABELS,
 } from '@/lib/constants';
+import { BGM_TRACKS, playSfx, SfxType } from '@/lib/audio';
 import { AdminView, StageView } from './AdminStageViews';
 import CorkDeductionModal from './CorkDeductionModal';
 import { AppStateResponse, DeductionEntry, LetterItem } from './types';
@@ -83,6 +84,143 @@ export default function ShhcretApp() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setShowToastFlag(false), 2600);
   }, []);
+
+  // BGM & SFX state
+  const [bgmIndex, setBgmIndex] = useState(0);
+  const [bgmVolume, setBgmVolume] = useState(0.3);
+  const [isMuted, setIsMuted] = useState(false);
+  const [bgmPlaying, setBgmPlaying] = useState(false);
+  const [showAudioMenu, setShowAudioMenu] = useState(false);
+  const bgmAudioRef = useRef<HTMLAudioElement>(null);
+  const audioMenuRef = useRef<HTMLDivElement>(null);
+
+  const triggerSfx = useCallback(
+    (type: SfxType) => {
+      if (isMuted) return;
+      playSfx(type, 0.45);
+    },
+    [isMuted]
+  );
+
+  // Pick a random BGM on mount & restore saved volume/mute preferences
+  useEffect(() => {
+    const randomIdx = Math.floor(Math.random() * BGM_TRACKS.length);
+    setBgmIndex(randomIdx);
+    try {
+      const savedVol = localStorage.getItem('shhcret_bgm_vol');
+      if (savedVol !== null) {
+        const parsed = parseFloat(savedVol);
+        if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 1) setBgmVolume(parsed);
+      }
+      const savedMute = localStorage.getItem('shhcret_muted');
+      if (savedMute === 'true') setIsMuted(true);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  // Sync audio element volume & mute state
+  useEffect(() => {
+    const audio = bgmAudioRef.current;
+    if (!audio) return;
+    audio.volume = isMuted ? 0 : bgmVolume;
+    audio.muted = isMuted;
+  }, [bgmVolume, isMuted, bgmIndex]);
+
+  // Attempt autoplay on mount and unlock on first user interaction (mobile/desktop)
+  useEffect(() => {
+    const audio = bgmAudioRef.current;
+    if (!audio) return;
+
+    const tryPlay = () => {
+      if (isMuted) return;
+      audio
+        .play()
+        .then(() => setBgmPlaying(true))
+        .catch(() => {});
+    };
+
+    tryPlay();
+
+    const unlock = () => {
+      if (!isMuted && audio.paused) {
+        tryPlay();
+      }
+    };
+
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [isMuted, bgmIndex]);
+
+  // Close audio popover on outside click
+  useEffect(() => {
+    if (!showAudioMenu) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (audioMenuRef.current && !audioMenuRef.current.contains(e.target as Node)) {
+        setShowAudioMenu(false);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    return () => window.removeEventListener('pointerdown', handleOutside);
+  }, [showAudioMenu]);
+
+  const handleSelectBgm = (idx: number) => {
+    triggerSfx('tap');
+    setBgmIndex(idx);
+    if (isMuted) setIsMuted(false);
+    setTimeout(() => {
+      const audio = bgmAudioRef.current;
+      if (audio) {
+        audio.currentTime = 0;
+        audio
+          .play()
+          .then(() => setBgmPlaying(true))
+          .catch(() => {});
+      }
+    }, 30);
+  };
+
+  const handleVolumeChange = (val: number) => {
+    const clamped = Math.min(1, Math.max(0, val));
+    setBgmVolume(clamped);
+    if (clamped > 0 && isMuted) setIsMuted(false);
+    try {
+      localStorage.setItem('shhcret_bgm_vol', String(clamped));
+      if (clamped > 0) localStorage.setItem('shhcret_muted', 'false');
+    } catch {
+      // ignore
+    }
+    const audio = bgmAudioRef.current;
+    if (audio && audio.paused && clamped > 0) {
+      audio
+        .play()
+        .then(() => setBgmPlaying(true))
+        .catch(() => {});
+    }
+  };
+
+  const toggleMute = () => {
+    const next = !isMuted;
+    setIsMuted(next);
+    try {
+      localStorage.setItem('shhcret_muted', String(next));
+    } catch {
+      // ignore
+    }
+    if (!next) {
+      const audio = bgmAudioRef.current;
+      if (audio && audio.paused) {
+        audio
+          .play()
+          .then(() => setBgmPlaying(true))
+          .catch(() => {});
+      }
+    }
+  };
 
   const fetchState = useCallback(async () => {
     const res = await fetch('/api/state', { cache: 'no-store' });
@@ -202,6 +340,7 @@ export default function ShhcretApp() {
       return;
     }
     const fresh = await fetchState();
+    triggerSfx('sparkle');
     setActiveTab(fresh.role === 'admin' ? 'admin' : 'hub');
     showToast(data.message);
   };
@@ -268,6 +407,7 @@ export default function ShhcretApp() {
     if (!myAssign) return;
 
     if (slotPhase === 'done') {
+      triggerSfx('tap');
       if (slotStage === 1) {
         await fetch('/api/partner/draw', {
           method: 'POST',
@@ -294,6 +434,7 @@ export default function ShhcretApp() {
     }
 
     if (slotPhase !== 'idle') return;
+    triggerSfx('tap');
     setSlotPhase('spinning');
     if (slotRafRef.current) cancelAnimationFrame(slotRafRef.current);
     setSlotBtnText('두구두구...');
@@ -340,6 +481,7 @@ export default function ShhcretApp() {
               slotRafRef.current = requestAnimationFrame(settleTick);
             } else {
               setSlotPhase('done');
+              triggerSfx('sparkle');
               confetti({ particleCount: 55, spread: 55, origin: { y: 0.6 } });
               if (slotStage === 1) {
                 showToast(`내 캐릭터 '${myAssign.myCharName}' 당첨!`);
@@ -362,6 +504,7 @@ export default function ShhcretApp() {
 
   const toggleRevealCard = async (key: 'me' | 'partner' | 'mission') => {
     if (!memState) return;
+    triggerSfx('sparkle');
     const updated = { ...memState.revealed, [key]: !memState.revealed[key] };
     await fetch('/api/partner/draw', {
       method: 'POST',
@@ -381,6 +524,7 @@ export default function ShhcretApp() {
       body: JSON.stringify({ action: 'send', text: txt, replyTo: replyTarget }),
     });
     if (res.ok) {
+      triggerSfx('pop');
       setChatInput('');
       setReplyTarget(null);
       await fetchState();
@@ -391,6 +535,7 @@ export default function ShhcretApp() {
   };
 
   const reactChatMessage = async (msgId: number, emoji: string) => {
+    triggerSfx('pop');
     await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -411,6 +556,7 @@ export default function ShhcretApp() {
     });
     const data = await res.json();
     if (!res.ok) return showToast(data.error || '편지를 보내지 못했습니다.');
+    triggerSfx('paper');
     setNoteContent('');
     setMailboxMode('menu');
     confetti({ particleCount: 55, spread: 60, origin: { y: 0.7 } });
@@ -419,6 +565,7 @@ export default function ShhcretApp() {
   };
 
   const handleOpenLetter = async (letter: LetterItem) => {
+    triggerSfx('paper');
     setOpeningLetter(letter);
     setLetterOpenedStep(false);
     setTimeout(() => setLetterOpenedStep(true), 600);
@@ -437,6 +584,7 @@ export default function ShhcretApp() {
     const res = await fetch('/api/attendance', { method: 'POST' });
     const data = await res.json();
     if (!res.ok) return showToast(data.error || '출석 체크에 실패했습니다.');
+    triggerSfx('stamp');
     setJustStampedDay(data.logicalDay);
     confetti({ particleCount: 45, spread: 50, origin: { y: 0.65 } });
     showToast(`🎄 12월 ${data.logicalDay}일 크리스마스 씰을 모았어요!`);
@@ -510,7 +658,99 @@ export default function ShhcretApp() {
       {/* Gentle Falling Snow Canvas */}
       <canvas ref={snowCanvasRef} className="fixed inset-0 z-[5] pointer-events-none" />
 
-      <main className="relative z-10 max-w-[430px] w-full mx-auto min-h-[100svh] flex flex-col px-3.5 py-3">
+      <main
+        onClick={e => {
+          const btn = (e.target as HTMLElement).closest('button');
+          if (!btn || btn.disabled) return;
+          if (btn.dataset.sfx === 'custom') return;
+          triggerSfx('tap');
+        }}
+        className="relative z-10 max-w-[430px] w-full mx-auto min-h-[100svh] flex flex-col px-3.5 py-3"
+      >
+        {/* Background Music Element (Single random track looped infinitely) */}
+        <audio
+          ref={bgmAudioRef}
+          src={BGM_TRACKS[bgmIndex].src}
+          loop
+          preload="auto"
+          onPlay={() => setBgmPlaying(true)}
+          onPause={() => setBgmPlaying(false)}
+        />
+
+        {/* Top-Right Music Control Button & Popover */}
+        <div ref={audioMenuRef} className="absolute top-3 right-3.5 z-50">
+          <button
+            type="button"
+            data-sfx="custom"
+            aria-label="배경음악 및 음량 설정"
+            onClick={() => {
+              triggerSfx('tap');
+              setShowAudioMenu(prev => !prev);
+            }}
+            className={`ac-btn relative w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition ${
+              isMuted
+                ? 'bg-[#0F1E36]/65 border-[#FFFDF7]/25 text-[#FFFDF7]/50'
+                : 'bg-[#0F1E36]/80 hover:bg-[#162947]/90 border-[#FDE8B0]/45 text-[#FDE8B0]'
+            }`}
+          >
+            <Music2 className="w-4 h-4" />
+            {!isMuted && bgmPlaying && (
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#E8B94B] ring-2 ring-[#091324]" />
+            )}
+          </button>
+
+          {showAudioMenu && (
+            <div className="absolute right-0 mt-2 w-56 p-3.5 rounded-2xl bg-[#0F1D34]/95 backdrop-blur-xl border border-[#FDE8B0]/35 shadow-2xl text-[#FFFDF7] space-y-3 animate-pop">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#FDE8B0] tracking-wide">배경음악 설정</span>
+                <button
+                  type="button"
+                  onClick={toggleMute}
+                  className="ac-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] flex items-center gap-1 text-[#FFFDF7]/90"
+                >
+                  {isMuted ? <VolumeX className="w-3.5 h-3.5 text-rose-300" /> : <Volume2 className="w-3.5 h-3.5 text-[#FDE8B0]" />}
+                  <span>{isMuted ? '음소거' : '켜짐'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {BGM_TRACKS.map((track, idx) => {
+                  const selected = bgmIndex === idx;
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      data-sfx="custom"
+                      onClick={() => handleSelectBgm(idx)}
+                      className={`ac-btn py-1.5 rounded-xl text-[11px] font-bold border transition ${
+                        selected
+                          ? 'bg-[#E8B94B] text-[#2A1B0E] border-[#FDE8B0] shadow'
+                          : 'bg-white/10 hover:bg-white/20 text-[#FFFDF7]/85 border-white/15'
+                      }`}
+                    >
+                      {track.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-[#FFFDF7]/80">
+                  <span>음량</span>
+                  <span>{isMuted ? '0%' : `${Math.round(bgmVolume * 100)}%`}</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={isMuted ? 0 : Math.round(bgmVolume * 100)}
+                  onChange={e => handleVolumeChange(Number(e.target.value) / 100)}
+                  className="w-full h-1.5 rounded-lg appearance-none cursor-pointer bg-white/20 accent-[#E8B94B]"
+                />
+              </div>
+            </div>
+          )}
+        </div>
         {/* 1. ENTRY VIEW */}
         {activeTab === 'entry' && (
           <section
