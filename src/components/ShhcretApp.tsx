@@ -27,12 +27,16 @@ export default function ShhcretApp() {
   const [showToastFlag, setShowToastFlag] = useState(false);
 
   // Entry intro state
-  const [introReady, setIntroReady] = useState(false);
+  const [introTitleVisible, setIntroTitleVisible] = useState(false);
+  const [introLoginVisible, setIntroLoginVisible] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
   const [loginName, setLoginName] = useState('');
   const [loginPin, setLoginPin] = useState('');
   const [sceneOffsetY, setSceneOffsetY] = useState(0);
-  const [sceneTransition, setSceneTransition] = useState('transform 6.5s cubic-bezier(0.22, 1, 0.36, 1)');
+  const [sceneTransition, setSceneTransition] = useState('none');
+  const sceneTrackRef = useRef<HTMLDivElement>(null);
   const sceneImgRef = useRef<HTMLImageElement>(null);
+  const snowCanvasRef = useRef<HTMLCanvasElement>(null);
 
   // Partner slot reel state
   const [slotPhase, setSlotPhase] = useState<'idle' | 'spinning' | 'done'>('idle');
@@ -98,28 +102,74 @@ export default function ShhcretApp() {
   }, [fetchState]);
 
   const computeBottomOffsetY = () => {
-    const img = sceneImgRef.current;
-    const vw = window.innerWidth;
+    const track = sceneTrackRef.current;
     const vh = window.innerHeight;
-    if (!img || !img.naturalWidth || !img.naturalHeight) return -Math.round(vh * 0.45);
-    const renderedH = vw * (img.naturalHeight / img.naturalWidth);
-    const maxShift = Math.max(0, renderedH - vh);
-    return -Math.round(maxShift * 0.88);
+    const h = track?.offsetHeight || vh * 1.4;
+    return Math.min(0, vh - h);
   };
 
   useEffect(() => {
+    const canvas = snowCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let raf = 0;
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    const flakes = Array.from({ length: 42 }, () => ({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: 1 + Math.random() * 2.2,
+      s: 0.35 + Math.random() * 0.75,
+      dx: (Math.random() - 0.5) * 0.35,
+      a: 0.35 + Math.random() * 0.45,
+    }));
+    const tick = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const f of flakes) {
+        f.y += f.s;
+        f.x += f.dx;
+        if (f.y > canvas.height) { f.y = -4; f.x = Math.random() * canvas.width; }
+        if (f.x > canvas.width) f.x = 0;
+        if (f.x < 0) f.x = canvas.width;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 253, 247, ${f.a})`;
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+    };
+  }, []);
+
+  useEffect(() => {
     if (activeTab === 'entry') {
-      setIntroReady(false);
+      setIntroTitleVisible(false);
+      setIntroLoginVisible(false);
+      setIntroDone(false);
       setSceneTransition('none');
-      setSceneOffsetY(0);
+      setSceneOffsetY(computeBottomOffsetY());
       const t1 = setTimeout(() => {
-        setSceneTransition('transform 6.5s cubic-bezier(0.22, 1, 0.36, 1)');
-        setSceneOffsetY(computeBottomOffsetY());
-      }, 80);
-      const t2 = setTimeout(() => setIntroReady(true), 6400);
+        setSceneTransition('transform 6.5s cubic-bezier(0.37, 0, 0.63, 1)');
+        setSceneOffsetY(0);
+      }, 100);
+      const t2 = setTimeout(() => setIntroTitleVisible(true), 4300);
+      const t3 = setTimeout(() => {
+        setIntroLoginVisible(true);
+        setIntroDone(true);
+      }, 5400);
       return () => {
         clearTimeout(t1);
         clearTimeout(t2);
+        clearTimeout(t3);
       };
     } else if (activeTab === 'hub') {
       setSceneTransition('transform 0.9s cubic-bezier(0.22, 1, 0.36, 1)');
@@ -131,10 +181,12 @@ export default function ShhcretApp() {
   }, [activeTab]);
 
   const fastForwardIntro = () => {
-    if (activeTab !== 'entry' || introReady) return;
-    setSceneTransition('transform 0.45s ease-out');
-    setSceneOffsetY(computeBottomOffsetY());
-    setIntroReady(true);
+    if (activeTab !== 'entry' || introDone) return;
+    setIntroDone(true);
+    setSceneTransition('transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)');
+    setSceneOffsetY(0);
+    setIntroTitleVisible(true);
+    setIntroLoginVisible(true);
   };
 
   const handleLogin = async () => {
@@ -432,66 +484,86 @@ export default function ShhcretApp() {
         {toastMsg}
       </div>
 
-      {/* Background Campfire Scene */}
-      <div className="fixed inset-0 z-0 overflow-hidden bg-[#070E1E]">
+      {/* Vertical Pannable Background Scene */}
+      <div className="fixed inset-0 z-0 overflow-hidden bg-[#091324] pointer-events-none flex justify-center items-start">
         <div
-          className="w-full will-change-transform"
+          id="scene-track"
+          ref={sceneTrackRef}
           style={{ transform: `translateY(${sceneOffsetY}px)`, transition: sceneTransition }}
         >
+          <div id="sky-extension" />
           <img
+            id="scene-img"
             ref={sceneImgRef}
             src="/assets/campfire_bg.jpg"
             alt="겨울 밤 캠프파이어 배경"
-            className="w-full h-auto block select-none"
+            onLoad={() => {
+              if (activeTab === 'hub') setSceneOffsetY(computeBottomOffsetY());
+            }}
+            className="select-none"
           />
         </div>
-        <div
-          className="fixed inset-0 pointer-events-none"
-          style={{
-            background:
-              activeTab === 'hub'
-                ? 'radial-gradient(circle at 50% 42%, rgba(8,16,36,0.12) 0%, rgba(5,10,22,0.45) 100%)'
-                : 'radial-gradient(circle at 50% 42%, rgba(8,16,36,0.28) 0%, rgba(5,10,22,0.72) 100%)',
-          }}
-        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#091324]/30 via-transparent to-[#091324]/20" />
       </div>
 
-      <main className="relative z-10 max-w-[430px] mx-auto min-h-[100svh] flex flex-col px-4 pt-3 pb-10">
+      {/* Gentle Falling Snow Canvas */}
+      <canvas ref={snowCanvasRef} className="fixed inset-0 z-[5] pointer-events-none" />
+
+      <main className="relative z-10 max-w-[430px] w-full mx-auto min-h-[100svh] flex flex-col px-3.5 py-3">
         {/* 1. ENTRY VIEW */}
         {activeTab === 'entry' && (
           <section
-            onDoubleClick={fastForwardIntro}
-            className="min-h-[calc(100svh-52px)] flex flex-col justify-between items-center py-8"
+            onClick={fastForwardIntro}
+            className="min-h-[82svh] flex flex-col items-center justify-center text-center px-4"
           >
-            <div
-              className={`text-center mt-8 sm:mt-14 transition-all duration-700 ${
-                introReady ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
-              }`}
-            >
-              <p className="text-xs tracking-[0.22em] text-[#FDE8B0] mb-2">SECRET CHRISTMAS 2026</p>
-              <h1
-                className="text-4xl sm:text-5xl text-[#FFFDF7] tracking-tight"
-                style={{ textShadow: '0 4px 24px rgba(0,0,0,0.7)' }}
-              >
-                쉿크릿 크리스마스
-              </h1>
-              <p className="text-sm text-[#FFFDF7]/80 mt-2">모닥불 너머 밤하늘에 숨어든 우리들의 마니또</p>
-            </div>
+            <div className="w-full max-w-sm space-y-7 flex flex-col items-center">
+              <div className={`intro-reveal flex flex-col items-center ${introTitleVisible ? 'visible' : 'pointer-events-none'}`}>
+                <div className="flex items-center gap-2 mb-1.5 text-[#FDE8B0]">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="opacity-80">
+                    <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" />
+                  </svg>
+                  <span className="text-[11px] tracking-[0.2em] text-[#FDE8B0]/90">SHH-CRET CHRISTMAS</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="opacity-80">
+                    <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" />
+                  </svg>
+                </div>
 
-            <div
-              className={`w-full transition-all duration-700 ${
-                introReady ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
-              }`}
-            >
-              <div className="night-card p-5 sm:p-6 space-y-4 text-center">
-                <div className="grid grid-cols-2 gap-2.5">
+                <h2
+                  className="font-storybook text-5xl sm:text-6xl font-bold tracking-wide whitespace-nowrap bg-gradient-to-b from-[#FFFDF7] via-[#FFF2CC] to-[#E8B94B] bg-clip-text text-transparent"
+                  style={{ filter: 'drop-shadow(0 4px 18px rgba(232, 185, 75, 0.35))' }}
+                >
+                  쉿크릿 크리스마스
+                </h2>
+
+                <div className="mt-2 flex items-center gap-2 text-xs text-[#E2E8F0]/90">
+                  <span className="w-6 h-px bg-gradient-to-r from-transparent to-[#FDE8B0]/60" />
+                  <span>청년부 성탄절 비밀 모임</span>
+                  <span className="w-6 h-px bg-gradient-to-l from-transparent to-[#FDE8B0]/60" />
+                </div>
+              </div>
+
+              <div
+                onClick={e => e.stopPropagation()}
+                className={`intro-reveal w-full max-w-[290px] space-y-3 ${introLoginVisible ? 'visible' : 'pointer-events-none'}`}
+              >
+                <div className="group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#0F1E36]/65 backdrop-blur-md border border-[#FDE8B0]/35 focus-within:border-[#E8B94B] focus-within:bg-[#132644]/80 shadow-lg transition">
+                  <span className="w-7 h-7 rounded-xl bg-[#FDE8B0]/15 text-[#FDE8B0] flex items-center justify-center shrink-0 text-xs">
+                    👤
+                  </span>
                   <input
                     type="text"
-                    placeholder="이름 (예: 은정)"
+                    placeholder="이름을 입력하세요"
+                    autoComplete="off"
                     value={loginName}
                     onChange={e => setLoginName(e.target.value)}
-                    className="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/25 text-center text-base text-[#FFFDF7] placeholder-[#CBD5E1]/70 focus:outline-none focus:border-[#E8B94B]"
+                    className="w-full bg-transparent text-base text-[#FFFDF7] placeholder-[#CBD5E1]/70 focus:outline-none"
                   />
+                </div>
+
+                <div className="group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#0F1E36]/65 backdrop-blur-md border border-[#FDE8B0]/35 focus-within:border-[#E8B94B] focus-within:bg-[#132644]/80 shadow-lg transition">
+                  <span className="w-7 h-7 rounded-xl bg-[#FDE8B0]/15 text-[#FDE8B0] flex items-center justify-center shrink-0 text-xs">
+                    🔑
+                  </span>
                   <input
                     type="password"
                     inputMode="numeric"
@@ -500,15 +572,17 @@ export default function ShhcretApp() {
                     value={loginPin}
                     onChange={e => setLoginPin(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleLogin()}
-                    className="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/25 text-center text-base tracking-[0.22em] text-[#FFFDF7] placeholder-[#CBD5E1]/70 focus:outline-none focus:border-[#E8B94B]"
+                    className="w-full bg-transparent text-base tracking-[0.3em] text-[#FFFDF7] placeholder-[#CBD5E1]/70 placeholder:tracking-normal focus:outline-none"
                   />
                 </div>
+
                 <button
                   type="button"
                   onClick={handleLogin}
-                  className="ac-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#E8B94B] via-[#F2C963] to-[#E8B94B] border-b-4 border-[#B88924] text-[#2A1B0E] text-lg shadow-xl"
+                  className="ac-btn w-full py-3 rounded-2xl bg-gradient-to-r from-[#E8B94B] via-[#F2C963] to-[#E8B94B] hover:brightness-105 border-b-[3px] border-[#B88924] text-[#2A1B0E] text-sm shadow-xl flex items-center justify-center gap-1.5 transition"
                 >
-                  들어가기
+                  <span>모임 입장하기</span>
+                  <span>✨</span>
                 </button>
               </div>
             </div>
