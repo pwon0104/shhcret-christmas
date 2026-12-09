@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
+import { User, KeyRound, Sparkles, ArrowLeft } from 'lucide-react';
 import {
   CHARACTERS,
   LETTER_FONTS,
@@ -547,8 +548,8 @@ export default function ShhcretApp() {
                 className={`intro-reveal w-full max-w-[290px] space-y-3 ${introLoginVisible ? 'visible' : 'pointer-events-none'}`}
               >
                 <div className="group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#0F1E36]/65 backdrop-blur-md border border-[#FDE8B0]/35 focus-within:border-[#E8B94B] focus-within:bg-[#132644]/80 shadow-lg transition">
-                  <span className="w-7 h-7 rounded-xl bg-[#FDE8B0]/15 text-[#FDE8B0] flex items-center justify-center shrink-0 text-xs">
-                    👤
+                  <span className="w-7 h-7 rounded-xl bg-[#FDE8B0]/15 text-[#FDE8B0] flex items-center justify-center shrink-0">
+                    <User className="w-3.5 h-3.5" />
                   </span>
                   <input
                     type="text"
@@ -561,8 +562,8 @@ export default function ShhcretApp() {
                 </div>
 
                 <div className="group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#0F1E36]/65 backdrop-blur-md border border-[#FDE8B0]/35 focus-within:border-[#E8B94B] focus-within:bg-[#132644]/80 shadow-lg transition">
-                  <span className="w-7 h-7 rounded-xl bg-[#FDE8B0]/15 text-[#FDE8B0] flex items-center justify-center shrink-0 text-xs">
-                    🔑
+                  <span className="w-7 h-7 rounded-xl bg-[#FDE8B0]/15 text-[#FDE8B0] flex items-center justify-center shrink-0">
+                    <KeyRound className="w-3.5 h-3.5" />
                   </span>
                   <input
                     type="password"
@@ -582,7 +583,7 @@ export default function ShhcretApp() {
                   className="ac-btn w-full py-3 rounded-2xl bg-gradient-to-r from-[#E8B94B] via-[#F2C963] to-[#E8B94B] hover:brightness-105 border-b-[3px] border-[#B88924] text-[#2A1B0E] text-sm shadow-xl flex items-center justify-center gap-1.5 transition"
                 >
                   <span>모임 입장하기</span>
-                  <span>✨</span>
+                  <Sparkles className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -591,15 +592,9 @@ export default function ShhcretApp() {
 
         {/* 2. HOME HUB */}
         {activeTab === 'hub' && (
-          <section className="flex-1 flex flex-col justify-between min-h-[calc(100svh-52px)] pt-2">
-            <div className="pt-2 space-y-4">
-              <div className="text-center">
-                <span className="inline-block px-4 py-1.5 rounded-full bg-[#0A1529]/55 backdrop-blur-md border border-[#FDE8B0]/30 text-xs text-[#FDE8B0]">
-                  ✨ {appState.name} 님, 성탄 밤하늘에 오신 걸 환영해요
-                </span>
-              </div>
-
-              <div className="flex justify-center items-start gap-5 sm:gap-7 pt-2">
+          <section className="min-h-[86svh] flex flex-col justify-between items-center relative animate-pop">
+            <div className="w-full max-w-md mx-auto relative pt-6">
+              <div className="grid grid-cols-3 gap-5 sm:gap-7 items-start px-2">
                 <button onClick={() => setActiveTab('partner')} className="ornament-hang ac-btn group flex flex-col items-center focus:outline-none">
                   <img
                     src="/assets/orn5_partner.webp"
@@ -612,7 +607,7 @@ export default function ShhcretApp() {
                   </span>
                 </button>
 
-                <button onClick={() => setActiveTab('chat')} className="ornament-hang ac-btn group mt-4 flex flex-col items-center focus:outline-none">
+                <button onClick={() => setActiveTab('chat')} className="ornament-hang-delay ac-btn group mt-4 flex flex-col items-center focus:outline-none">
                   <img
                     src="/assets/orn5_chat.webp"
                     alt="채팅방"
@@ -629,9 +624,9 @@ export default function ShhcretApp() {
                     setMailboxMode('menu');
                     setActiveTab('mailbox');
                   }}
-                  className="ornament-hang ac-btn group flex flex-col items-center focus:outline-none"
+                  className="ornament-hang-delay2 ac-btn group flex flex-col items-center focus:outline-none"
                 >
-                  <div className="relative">
+                  <div className="relative transition group-hover:scale-105">
                     <img
                       src="/assets/orn5_mailbox.webp"
                       alt="우편함"
@@ -639,7 +634,7 @@ export default function ShhcretApp() {
                       style={{ filter: 'drop-shadow(0 0 14px rgba(253, 232, 176, 0.45))' }}
                     />
                     {unreadCount > 0 && (
-                      <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#D95D4E] text-white text-xs font-bold flex items-center justify-center border-2 border-[#0A1529] shadow">
+                      <span className="absolute top-1.5 right-1 w-6 h-6 rounded-full bg-[#D95D4E] border-2 border-[#FFFDF7] text-white text-xs flex items-center justify-center shadow-lg">
                         {unreadCount}
                       </span>
                     )}
@@ -650,8 +645,8 @@ export default function ShhcretApp() {
                 </button>
               </div>
 
-              <div className="flex justify-center items-start gap-10 sm:gap-12 pt-1">
-                <button onClick={() => setActiveTab('secret')} className="ornament-hang ac-btn group flex flex-col items-center focus:outline-none">
+              <div className="mx-auto mt-8 grid max-w-[290px] grid-cols-2 gap-10 items-start">
+                <button onClick={() => setActiveTab('secret')} className="ornament-hang-delay ac-btn group flex flex-col items-center focus:outline-none">
                   <img
                     src="/assets/orn5_secret.webp"
                     alt="시크릿"
@@ -664,12 +659,19 @@ export default function ShhcretApp() {
                 </button>
 
                 <button onClick={() => setActiveTab('attendance')} className="ornament-hang ac-btn group mt-2 flex flex-col items-center focus:outline-none">
-                  <img
-                    src="/assets/orn5_attendance.webp"
-                    alt="출석체크"
-                    className="w-[84px] h-[84px] sm:w-24 sm:h-24 object-contain"
-                    style={{ filter: 'drop-shadow(0 0 14px rgba(253, 232, 176, 0.45))' }}
-                  />
+                  <div className="relative transition group-hover:scale-105">
+                    <img
+                      src="/assets/orn5_attendance.webp"
+                      alt="출석체크"
+                      className="w-[84px] h-[84px] sm:w-24 sm:h-24 object-contain"
+                      style={{ filter: 'drop-shadow(0 0 14px rgba(253, 232, 176, 0.45))' }}
+                    />
+                    {!(appState.attendanceDays || []).includes(logicalDay) && (
+                      <span className="absolute top-1.5 right-1 px-1.5 py-0.5 rounded-full bg-emerald-500 border border-[#FFFDF7] text-white text-[9px] font-bold shadow">
+                        오늘
+                      </span>
+                    )}
+                  </div>
                   <span className="mt-1.5 text-sm sm:text-base text-[#FFFDF7] tracking-wide" style={{ textShadow: '0 2px 8px rgba(0,0,0,0.75)' }}>
                     출석체크
                   </span>
@@ -677,10 +679,28 @@ export default function ShhcretApp() {
               </div>
             </div>
 
-            <div className="pb-4 text-center">
-              <button onClick={handleLogout} className="text-xs text-[#FFFDF7]/65 hover:text-[#FFFDF7] underline underline-offset-4">
-                로그아웃
-              </button>
+            <div className="pb-2 flex flex-col items-center gap-1.5 text-center">
+              <p className="text-xs text-[#FFFDF7]/90 px-3.5 py-1 rounded-full bg-[#0B172A]/45 backdrop-blur-sm">
+                ✨ {appState.name} 님, 성탄 밤하늘에 오신 걸 환영해요
+              </p>
+              <div className="flex items-center gap-3 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIntroDone(false);
+                    setIntroTitleVisible(false);
+                    setIntroLoginVisible(false);
+                    setActiveTab('entry');
+                  }}
+                  className="text-[#FDE8B0]/75 hover:text-[#FDE8B0] transition underline"
+                >
+                  오프닝 다시보기
+                </button>
+                <span className="text-[#FFFDF7]/30">·</span>
+                <button type="button" onClick={handleLogout} className="text-[#FFFDF7]/60 hover:text-[#FFFDF7] transition underline">
+                  로그아웃
+                </button>
+              </div>
             </div>
           </section>
         )}
@@ -689,11 +709,14 @@ export default function ShhcretApp() {
         {activeTab === 'partner' && (
           <section className="space-y-4 animate-pop">
             <div className="flex items-center justify-between pt-1">
-              <button onClick={() => setActiveTab('hub')} className="ac-btn px-3.5 py-1.5 rounded-full bg-[#0B172A]/65 border border-[#FDE8B0]/30 text-xs text-[#FFFDF7]">
-                ← 홈으로
+              <button
+                type="button"
+                onClick={() => setActiveTab('hub')}
+                className="ac-btn px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-[#FDE8B0]/35 text-sm text-[#FFFDF7] flex items-center gap-1.5 shadow"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#FDE8B0]" />
+                <span>홈</span>
               </button>
-              <span className="text-xs text-[#FDE8B0]">🎁 내 짝꿍</span>
-              <span className="w-14" />
             </div>
 
             {!isStarted ? (
@@ -703,15 +726,15 @@ export default function ShhcretApp() {
                 <p className="text-xs text-[#CBD5E1]">관리자가 시작 버튼을 눌러 시드를 확정하면 뽑기가 열립니다.</p>
               </div>
             ) : !hasDrawn ? (
-              <div className="night-card p-5 sm:p-6 text-center space-y-5">
-                <div className="space-y-1.5">
-                  <span className="inline-block px-3.5 py-1 rounded-full bg-[#E8B94B]/20 border border-[#E8B94B]/40 text-xs text-[#FDE8B0]">
+              <div className="space-y-5 text-center py-2">
+                <div>
+                  <span className="inline-block px-3 py-1 rounded-full bg-[#E8B94B]/20 border border-[#E8B94B]/40 text-[#FDE8B0] text-xs mb-2">
                     {slotStage}단계 / 3단계
                   </span>
-                  <h2 className="text-2xl text-[#FFFDF7]">
+                  <h2 className="text-3xl text-[#FFFDF7]">
                     {slotStage === 1 ? '1단계: 내 캐릭터' : slotStage === 2 ? '2단계: 내 짝꿍' : '3단계: 내 개인 미션'}
                   </h2>
-                  <p className="text-xs text-[#CBD5E1]">
+                  <p className="text-xs text-[#CBD5E1] mt-1">
                     {slotStage === 1
                       ? '버튼을 눌러 나만의 겨울 동물 친구를 뽑아보세요!'
                       : slotStage === 2
@@ -723,10 +746,17 @@ export default function ShhcretApp() {
                 {slotStage <= 2 ? (
                   <div
                     ref={slotVpRef}
-                    className="relative w-full h-[156px] rounded-2xl bg-[#070E1E]/85 border-2 border-[#E8B94B]/40 overflow-hidden flex items-center"
+                    className="relative w-full max-w-[360px] mx-auto h-[156px] overflow-hidden rounded-3xl bg-[#0B172A]/60 border border-white/15"
                   >
-                    <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-[118px] border-2 border-[#E8B94B] rounded-2xl shadow-[0_0_22px_rgba(232,185,75,0.45)] z-10" />
-                    <div ref={slotStripRef} className="flex items-center gap-[12px] will-change-transform">
+                    <div className="absolute inset-y-0 left-0 w-14 bg-gradient-to-r from-[#0B172A]/90 to-transparent z-10 pointer-events-none" />
+                    <div className="absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-[#0B172A]/90 to-transparent z-10 pointer-events-none" />
+                    <div
+                      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[118px] h-[140px] rounded-2xl border-[3px] border-[#E8B94B] z-20 pointer-events-none"
+                      style={{ boxShadow: '0 0 24px rgba(232, 185, 75, 0.55), inset 0 0 12px rgba(232, 185, 75, 0.2)' }}
+                    >
+                      <div className="w-0 h-0 border-l-[7px] border-r-[7px] border-t-[8px] border-l-transparent border-r-transparent border-t-[#E8B94B] mx-auto -mt-0.5" />
+                    </div>
+                    <div ref={slotStripRef} className="absolute top-[12px] left-0 flex items-center gap-[12px] will-change-transform">
                       {Array.from({ length: 9 }).flatMap((_, r) =>
                         activeCharacters.map(ch => (
                           <div
@@ -743,10 +773,15 @@ export default function ShhcretApp() {
                 ) : (
                   <div
                     ref={missionVpRef}
-                    className="relative w-full h-[196px] rounded-2xl bg-[#070E1E]/85 border-2 border-[#E8B94B]/40 overflow-hidden"
+                    className="relative w-full max-w-sm mx-auto h-[196px] overflow-hidden rounded-3xl bg-[#0B172A]/60 border border-white/15"
                   >
-                    <div className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 h-[88px] border-2 border-[#E8B94B] rounded-2xl shadow-[0_0_22px_rgba(232,185,75,0.45)] z-10" />
-                    <div ref={missionStripRef} className="flex flex-col items-center gap-[8px] px-4 will-change-transform">
+                    <div className="absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-[#0B172A]/90 to-transparent z-10 pointer-events-none" />
+                    <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#0B172A]/90 to-transparent z-10 pointer-events-none" />
+                    <div
+                      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[92%] h-[88px] rounded-2xl border-[3px] border-[#E8B94B] z-20 pointer-events-none"
+                      style={{ boxShadow: '0 0 24px rgba(232, 185, 75, 0.45)' }}
+                    />
+                    <div ref={missionStripRef} className="absolute left-0 right-0 top-0 flex flex-col items-center gap-[8px] px-4 will-change-transform">
                       {Array.from({ length: 7 }).flatMap((_, r) =>
                         MISSIONS.map((m, mi) => (
                           <div
@@ -780,31 +815,32 @@ export default function ShhcretApp() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-3.5">
+              <div className="space-y-3.5 max-w-md mx-auto">
                 <div className="grid grid-cols-2 gap-3">
                   {/* Me */}
                   <button
                     type="button"
                     onClick={() => toggleRevealCard('me')}
-                    className="relative aspect-[3/4] rounded-[24px] overflow-hidden border-2 border-[#FDE8B0]/40 shadow-xl bg-[#12203A] focus:outline-none"
+                    className="ac-btn w-full aspect-[3/4] relative rounded-3xl overflow-hidden shadow-2xl border-2 border-[#D4A353]/70 focus:outline-none"
                   >
                     {!memState?.revealed.me ? (
-                      <div className="relative w-full h-full flex flex-col items-center justify-center">
-                        <img src="/assets/cards/gift_closed_tall.webp" alt="내 캐릭터" className="w-full h-full object-cover" />
-                        <span className="absolute top-3 px-3 py-0.5 rounded-full bg-[#1C1208]/80 text-[11px] text-[#FDE8B0]">내 캐릭터</span>
-                        <span className="absolute bottom-3 px-3 py-1 rounded-full bg-[#1C1208]/85 text-xs text-[#FFFDF7]">눌러서 풀기</span>
+                      <div className="w-full h-full relative">
+                        <img src="/assets/cards/gift_closed_tall.webp" alt="내 캐릭터 선물상자" className="w-full h-full object-cover" />
+                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#0B172A]/75 border border-[#FDE8B0]/50 text-[11px] text-[#A7F3D0] shadow">
+                          내 캐릭터
+                        </span>
                       </div>
                     ) : (
-                      <div className="relative w-full h-full flex flex-col items-center justify-center p-3">
-                        <img src="/assets/cards/gift_open_tall.webp" alt="열린 카드" className="absolute inset-0 w-full h-full object-cover" />
-                        <div className="relative z-10 flex flex-col items-center text-center mt-2">
+                      <div className="w-full h-full relative animate-pop">
+                        <img src="/assets/cards/gift_open_tall.webp" alt="열린 카드" className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 pt-3 pb-2">
+                          <span className="text-[11px] text-[#8F2222] mb-1">내 캐릭터</span>
                           <img
                             src={getAvatarSrc(getCharByName(myAssign?.myCharName).id)}
                             alt={myAssign?.myCharName}
-                            className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-[#2A1B0E]/20 object-cover shadow"
+                            className="w-[82%] aspect-square rounded-2xl border-2 border-[#D4A353] object-cover shadow-md"
                           />
-                          <div className="mt-2 text-lg font-bold text-[#2A1B0E]">{myAssign?.myCharName}</div>
-                          <div className="text-[11px] text-[#6E492D]">내 캐릭터 · 눌러서 닫기</div>
+                          <div className="mt-2 text-lg sm:text-xl text-[#4A2511] tracking-widest font-extrabold">{myAssign?.myCharName}</div>
                         </div>
                       </div>
                     )}
@@ -814,25 +850,26 @@ export default function ShhcretApp() {
                   <button
                     type="button"
                     onClick={() => toggleRevealCard('partner')}
-                    className="relative aspect-[3/4] rounded-[24px] overflow-hidden border-2 border-[#FDE8B0]/40 shadow-xl bg-[#12203A] focus:outline-none"
+                    className="ac-btn w-full aspect-[3/4] relative rounded-3xl overflow-hidden shadow-2xl border-2 border-[#D4A353]/70 focus:outline-none"
                   >
                     {!memState?.revealed.partner ? (
-                      <div className="relative w-full h-full flex flex-col items-center justify-center">
-                        <img src="/assets/cards/gift_closed_tall.webp" alt="내 짝꿍" className="w-full h-full object-cover" />
-                        <span className="absolute top-3 px-3 py-0.5 rounded-full bg-[#1C1208]/80 text-[11px] text-[#FDE8B0]">내 짝꿍</span>
-                        <span className="absolute bottom-3 px-3 py-1 rounded-full bg-[#1C1208]/85 text-xs text-[#FFFDF7]">눌러서 풀기</span>
+                      <div className="w-full h-full relative">
+                        <img src="/assets/cards/gift_closed_tall.webp" alt="내 짝꿍 선물상자" className="w-full h-full object-cover" />
+                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#0B172A]/75 border border-[#FDE8B0]/50 text-[11px] text-[#FDE8B0] shadow">
+                          내 짝꿍
+                        </span>
                       </div>
                     ) : (
-                      <div className="relative w-full h-full flex flex-col items-center justify-center p-3">
-                        <img src="/assets/cards/gift_open_tall.webp" alt="열린 카드" className="absolute inset-0 w-full h-full object-cover" />
-                        <div className="relative z-10 flex flex-col items-center text-center mt-2">
+                      <div className="w-full h-full relative animate-pop">
+                        <img src="/assets/cards/gift_open_tall.webp" alt="열린 카드" className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 pt-3 pb-2">
+                          <span className="text-[11px] text-[#8F2222] mb-1">내 짝꿍</span>
                           <img
                             src={getAvatarSrc(getCharByName(myAssign?.partnerCharName).id)}
                             alt={myAssign?.partnerCharName}
-                            className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-[#2A1B0E]/20 object-cover shadow"
+                            className="w-[82%] aspect-square rounded-2xl border-2 border-[#D4A353] object-cover shadow-md"
                           />
-                          <div className="mt-2 text-lg font-bold text-[#2A1B0E]">{myAssign?.partnerCharName}</div>
-                          <div className="text-[11px] text-[#6E492D]">내 짝꿍 · 눌러서 닫기</div>
+                          <div className="mt-2 text-lg sm:text-xl text-[#4A2511] tracking-widest font-extrabold">{myAssign?.partnerCharName}</div>
                         </div>
                       </div>
                     )}
@@ -843,33 +880,35 @@ export default function ShhcretApp() {
                 <button
                   type="button"
                   onClick={() => toggleRevealCard('mission')}
-                  className="relative w-full aspect-[16/9] rounded-[24px] overflow-hidden border-2 border-[#FDE8B0]/40 shadow-xl bg-[#12203A] focus:outline-none block"
+                  className="ac-btn w-full relative rounded-2xl overflow-hidden shadow-2xl border-2 border-[#D4A353]/70 focus:outline-none block"
                 >
                   {!memState?.revealed.mission ? (
-                    <div className="relative w-full h-full">
-                      <img src="/assets/cards/mission_closed.webp" alt="내 미션" className="w-full h-full object-cover" />
-                      <span className="absolute top-3 left-4 px-3 py-0.5 rounded-full bg-[#1C1208]/80 text-[11px] text-[#FDE8B0]">내 미션</span>
-                      <span className="absolute bottom-3 right-4 px-3 py-1 rounded-full bg-[#1C1208]/85 text-xs text-[#FFFDF7]">눌러서 풀기</span>
+                    <div className="w-full aspect-[2.6/1] relative">
+                      <img src="/assets/cards/mission_closed.webp" alt="미션 선물상자" className="w-full h-full object-cover" />
+                      <span className="absolute top-2.5 left-3 px-2.5 py-0.5 rounded-full bg-[#0B172A]/75 border border-[#FDE8B0]/50 text-[11px] text-[#FDE8B0] shadow">
+                        내 미션
+                      </span>
                     </div>
                   ) : (
-                    <div className="relative w-full h-full flex items-center justify-center px-6">
-                      <img src="/assets/cards/mission_open.webp" alt="열린 미션" className="absolute inset-0 w-full h-full object-cover" />
-                      <div className="relative z-10 text-center space-y-1.5 max-w-[88%]">
-                        <span className="inline-block px-3 py-0.5 rounded-full bg-[#8B1E2B]/15 text-[11px] text-[#8B1E2B]">내 개인 미션</span>
-                        <p className="text-sm sm:text-base font-bold text-[#2A1B0E] leading-snug">{myAssign?.mission}</p>
-                        <p className="text-[11px] text-[#6E492D]">눌러서 닫기</p>
+                    <div className="w-full aspect-[2.6/1] relative animate-pop">
+                      <img src="/assets/cards/mission_open.webp" alt="열린 미션" className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 flex flex-col items-center justify-center px-8 py-3 text-center">
+                        <span className="text-[11px] text-[#8F2222] mb-0.5">내 개인 미션</span>
+                        <div className="text-sm sm:text-base text-[#4A2511] leading-snug">{myAssign?.mission}</div>
                       </div>
                     </div>
                   )}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setShowListModal(true)}
-                  className="ac-btn w-full py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-sm text-[#FFFDF7]"
-                >
-                  📋 캐릭터 · 미션 전체 목록 보기
-                </button>
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowListModal(true)}
+                    className="ac-btn px-7 py-2 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs text-[#FFFDF7]"
+                  >
+                    📋 목록
+                  </button>
+                </div>
               </div>
             )}
           </section>
@@ -878,18 +917,33 @@ export default function ShhcretApp() {
         {/* 4. CHATROOM */}
         {activeTab === 'chat' && (
           <section className="flex flex-col h-[calc(100svh-52px)] space-y-2.5 animate-pop">
-            <div className="flex items-center justify-between pt-1">
-              <button onClick={() => setActiveTab('hub')} className="ac-btn px-3.5 py-1.5 rounded-full bg-[#0B172A]/65 border border-[#FDE8B0]/30 text-xs text-[#FFFDF7]">
-                ← 홈으로
+            <div className="flex items-center justify-between shrink-0 pt-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('hub')}
+                className="ac-btn px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-[#FDE8B0]/35 text-sm text-[#FFFDF7] flex items-center gap-1.5 shadow"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#FDE8B0]" />
+                <span>홈</span>
               </button>
-              <div className="text-center">
-                <h2 className="text-base text-[#FFFDF7]">💬 겨울 밤 채팅방</h2>
-                <p className="text-[10px] text-[#FDE8B0]/85">프로필 사진 클릭 → 추리 수첩</p>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#FDE8B0] bg-white/10 px-3 py-1.5 rounded-full">
+                  내 닉네임: {hasDrawn ? myAssign?.myCharName : '아직 미정'}
+                </span>
               </div>
-              <span className="w-14" />
             </div>
 
-            <div className="night-card flex-1 flex flex-col overflow-hidden">
+            <div className="night-card overflow-hidden flex flex-col flex-1 min-h-0 relative">
+              <div className="px-4 py-3 border-b border-white/15 bg-white/5 flex items-center justify-between shrink-0">
+                <div>
+                  <h2 className="text-base text-[#FFFDF7]">
+                    🤫 동물 친구들 단톡방 <span className="text-xs text-[#FDE8B0] ml-1">{activeCharacters.length}</span>
+                  </h2>
+                  <p className="text-[11px] text-[#CBD5E1]">
+                    프사를 누르면 <strong>마피아 추리 수첩</strong> · 말풍선을 누르면 <strong>답장/공감</strong>
+                  </p>
+                </div>
+              </div>
               <div ref={chatBoxRef} className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
                 {(appState.chatMessages || []).length === 0 ? (
                   <div className="py-12 text-center text-xs text-[#CBD5E1]/75">아직 대화가 없어요. 첫 성탄 인사를 남겨보세요! 🕯️</div>
@@ -1041,16 +1095,18 @@ export default function ShhcretApp() {
         {/* 5. MAILBOX */}
         {activeTab === 'mailbox' && (
           <section className="space-y-3 animate-pop pb-6">
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => (mailboxMode === 'menu' ? setActiveTab('hub') : setMailboxMode('menu'))}
-                className="ac-btn px-3.5 py-1.5 rounded-full bg-[#0B172A]/65 border border-[#FDE8B0]/30 text-xs text-[#FFFDF7]"
+                className="ac-btn px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-[#FDE8B0]/35 text-sm text-[#FFFDF7] flex items-center gap-1.5 shadow"
               >
-                ← {mailboxMode === 'menu' ? '홈' : '우편함'}
+                <ArrowLeft className="w-4 h-4 text-[#FDE8B0]" />
+                <span>{mailboxMode === 'menu' ? '홈' : '우편함'}</span>
               </button>
-              <span className="text-xs text-[#FDE8B0]">✉️ 비밀 우체국</span>
-              <span className="w-14" />
+              <div className="flex items-center gap-2 text-xs text-[#FDE8B0] bg-[#362012]/90 px-3.5 py-1.5 rounded-full border border-[#8C6239]/60">
+                <span>🕯️ 매일 새벽 4시 초기화</span>
+              </div>
             </div>
 
             {mailboxMode === 'menu' && (
@@ -1058,49 +1114,80 @@ export default function ShhcretApp() {
                 className="rounded-3xl overflow-hidden border-[3px] border-[#2A170C] shadow-2xl p-4 space-y-4 bg-cover bg-center"
                 style={{ backgroundImage: "url('/assets/ui2/wood_wall.webp')" }}
               >
-                <div className="px-2 pt-1">
+                <div className="relative mx-auto max-w-sm">
                   <img src="/assets/ui2/banner.webp" alt="비밀 성탄 우체국" className="w-full h-auto drop-shadow-lg" />
-                  <p className="text-center text-xs text-[#FDE8B0] mt-2 drop-shadow">
-                    {hasDrawn ? `내 짝꿍(${myAssign?.partnerCharName})에게 하루 한 통 마음을 전해보세요` : '내 짝꿍에게 하루 한 통 마음을 전해보세요'}
-                  </p>
+                  <div className="absolute inset-0 flex items-center justify-center pt-3">
+                    <span
+                      className="text-base sm:text-lg font-bold text-[#FDE8B0] tracking-wider"
+                      style={{ textShadow: '0 2px 4px rgba(0,0,0,0.85)' }}
+                    >
+                      비밀 성탄 우체국
+                    </span>
+                  </div>
                 </div>
 
+                <p className="text-center text-xs text-[#F8E7C9] -mt-1 drop-shadow">
+                  {hasDrawn ? `내 짝꿍(${myAssign?.partnerCharName})에게 하루 한 통 마음을 전해보세요` : '내 짝꿍에게 하루 한 통 마음을 전해보세요'}
+                </p>
+
                 <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!hasDrawn) return showToast('먼저 [내 짝꿍]에서 뽑기를 완료해 주세요!');
-                      if (appState.sentToday) return showToast('오늘은 이미 편지를 보냈어요! 새벽 4시 이후에 다시 쓸 수 있어요.');
-                      setMailboxMode('write');
-                    }}
-                    className={`ac-btn relative w-full rounded-xl overflow-hidden shadow-xl text-center block ${
-                      appState.sentToday ? 'opacity-75' : ''
-                    }`}
-                  >
-                    <img src="/assets/ui2/card_write.webp" alt="편지 작성하기" className="w-full h-auto block" />
+                  <div className="flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!hasDrawn) return showToast('먼저 [내 짝꿍]에서 뽑기를 완료해 주세요!');
+                        if (appState.sentToday) return showToast('오늘은 이미 편지를 보냈어요! 새벽 4시 이후에 다시 쓸 수 있어요.');
+                        setMailboxMode('write');
+                      }}
+                      style={{ containerType: 'inline-size' }}
+                      className={`ac-btn relative group w-full rounded-xl overflow-hidden shadow-xl focus:outline-none text-center block ${
+                        appState.sentToday ? 'opacity-75' : ''
+                      }`}
+                    >
+                      <img src="/assets/ui2/card_write.webp" alt="편지 작성하기" className="w-full h-auto block" />
+                      <div className="absolute inset-x-[10%] top-[54%] bottom-[13%] flex items-center justify-center">
+                        <div
+                          style={{ fontSize: 'clamp(12px, 9cqw, 16px)' }}
+                          className="font-bold text-[#3D2717] tracking-tight leading-none whitespace-nowrap"
+                        >
+                          편지 작성하기
+                        </div>
+                      </div>
+                    </button>
                     <span
-                      className={`absolute top-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-bold shadow ${
+                      className={`px-3 py-0.5 rounded-full text-[11px] font-bold shadow ${
                         appState.sentToday ? 'bg-[#D6C7AE] text-[#5C4633]' : 'bg-[#E8B94B] text-[#3D2717]'
                       }`}
                     >
                       {appState.sentToday ? '작성 완료' : '오늘 1/1'}
                     </span>
-                  </button>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setMailboxMode('inbox')}
-                    className="ac-btn relative w-full rounded-xl overflow-hidden shadow-xl text-center block"
-                  >
-                    <img src="/assets/ui2/card_inbox.webp" alt="받은 편지함" className="w-full h-auto block" />
+                  <div className="flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMailboxMode('inbox')}
+                      style={{ containerType: 'inline-size' }}
+                      className="ac-btn relative group w-full rounded-xl overflow-hidden shadow-xl focus:outline-none text-center block"
+                    >
+                      <img src="/assets/ui2/card_inbox.webp" alt="받은 편지함" className="w-full h-auto block" />
+                      <div className="absolute inset-x-[10%] top-[54%] bottom-[13%] flex items-center justify-center">
+                        <div
+                          style={{ fontSize: 'clamp(12px, 9cqw, 16px)' }}
+                          className="font-bold text-[#3D2717] tracking-tight leading-none whitespace-nowrap"
+                        >
+                          받은 편지함
+                        </div>
+                      </div>
+                    </button>
                     <span
-                      className={`absolute top-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-bold shadow ${
-                        unreadCount > 0 ? 'bg-[#D95D4E] text-white' : 'bg-[#D6C7AE] text-[#5C4633]'
+                      className={`px-3 py-0.5 rounded-full text-[11px] font-bold shadow ${
+                        unreadCount > 0 ? 'bg-[#D95D4E] text-white' : 'bg-[#1B4332] text-[#FDE8B0]'
                       }`}
                     >
                       {unreadCount > 0 ? `NEW ${unreadCount}` : `${(appState.letters || []).length}통`}
                     </span>
-                  </button>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-[#E6D2B5] bg-black/35 rounded-xl px-3 py-2">
