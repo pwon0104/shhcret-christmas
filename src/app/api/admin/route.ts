@@ -70,15 +70,27 @@ export async function POST(req: Request) {
   }
 
   if (body.action === 'resetSeed') {
-    await sb.from('app_config').upsert({ key: 'is_started', value: '0' });
-    await sb
-      .from('members')
-      .update({
-        has_drawn: 0,
-        slot_stage: 1,
-        revealed_json: '{"me":false,"partner":false,"mission":false}',
-      })
-      .neq('name', '__never__');
+    await Promise.all([
+      sb.from('app_config').upsert([
+        { key: 'is_started', value: '0' },
+        { key: 'secret_open', value: '0' },
+      ]),
+      sb.from('chat_messages').delete().neq('id', -1),
+      sb.from('letters').delete().neq('id', -1),
+      sb.from('attendance').delete().neq('logical_day', -1),
+      sb.from('deductions').delete().neq('owner_name', '__never__'),
+      sb
+        .from('members')
+        .update({
+          has_drawn: 0,
+          slot_stage: 1,
+          revealed_json: '{"me":false,"partner":false,"mission":false}',
+          own_mission_completed: 0,
+          partner_mission_guess: null,
+          secret_submitted: 0,
+        })
+        .neq('name', '__never__'),
+    ]);
     return NextResponse.json({ ok: true });
   }
 

@@ -11,6 +11,7 @@ import {
   SEAL_LABELS,
 } from '@/lib/constants';
 import { BGM_TRACKS, playSfx, SfxType } from '@/lib/audio';
+import { getBrowserSupabase } from '@/lib/supabaseClient';
 import { AdminView, StageView } from './AdminStageViews';
 import CorkDeductionModal from './CorkDeductionModal';
 import { AppStateResponse, DeductionEntry, LetterItem } from './types';
@@ -56,6 +57,7 @@ export default function ShhcretApp() {
   const [chatInput, setChatInput] = useState('');
   const [replyTarget, setReplyTarget] = useState<{ nick: string; text: string } | null>(null);
   const [activeMsgMenuId, setActiveMsgMenuId] = useState<number | null>(null);
+  const [lastSeenChatId, setLastSeenChatId] = useState<number>(0);
   const chatBoxRef = useRef<HTMLDivElement>(null);
 
   // Mailbox state
@@ -239,6 +241,118 @@ export default function ShhcretApp() {
       }
     });
   }, [fetchState]);
+
+  // Load lastSeenChatId per member from localStorage
+  useEffect(() => {
+    if (!appState.authenticated || !appState.name) return;
+    try {
+      const saved = Number(localStorage.getItem(`shhcret_last_chat_id_${appState.name}`) || '0');
+      setLastSeenChatId(Number.isFinite(saved) ? saved : 0);
+    } catch {}
+  }, [appState.authenticated, appState.name]);
+
+  // Mark chat messages as read while viewing chatroom, or reset if cleared
+  useEffect(() => {
+    if (!appState.authenticated || !appState.name) return;
+    const msgs = appState.chatMessages || [];
+    const key = `shhcret_last_chat_id_${appState.name}`;
+    if (msgs.length === 0) {
+      if (lastSeenChatId !== 0) {
+        setLastSeenChatId(0);
+        try {
+          localStorage.setItem(key, '0');
+        } catch {}
+      }
+      return;
+    }
+    if (activeTab === 'chat') {
+      const maxId = msgs[msgs.length - 1].id;
+      if (maxId > lastSeenChatId) {
+        setLastSeenChatId(maxId);
+        try {
+          localStorage.setItem(key, String(maxId));
+        } catch {}
+      }
+    }
+  }, [activeTab, appState.authenticated, appState.name, appState.chatMessages, lastSeenChatId]);
+
+  // Real-time chat subscription (KakaoTalk-style instant push via Supabase Realtime)
+  useEffect(() => {
+    if (!appState.authenticated || appState.role !== 'member') return;
+    const sb = getBrowserSupabase();
+    if (!sb) {
+      // Fallback polling only if NEXT_PUBLIC_SUPABASE_* env vars are not yet configured
+      const ms = activeTab === 'chat' ? 3000 : 12000;
+      const timer = setInterval(() => {
+        fetchState();
+      }, ms);
+      return () => clearInterval(timer);
+    }
+
+    const channel = sb
+      .channel('shhcret-chat-realtime')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'chat_messages' },
+        payload => {
+          const c = payload.new as Record<string, unknown>;
+          const incoming = {
+            id: Number(c.id),
+            date: String(c.date_label || ''),
+            time: String(c.time_label || ''),
+            nick: String(c.nick || ''),
+            text: String(c.text || ''),
+            replyTo: c.reply_to_json ? JSON.parse(String(c.reply_to_json)) : undefined,
+            reactions: JSON.parse(String(c.reactions_json || '{}')),
+          };
+          setAppState(prev => {
+            const list = prev.chatMessages || [];
+            if (list.some(m => m.id === incoming.id)) return prev;
+            return { ...prev, chatMessages: [...list, incoming] };
+          });
+          if (incoming.nick && incoming.nick !== appState.myAssignment?.myCharName) {
+            triggerSfx('pop');
+          }
+          setTimeout(() => {
+            if (chatBoxRef.current) chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
+          }, 50);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'chat_messages' },
+        payload => {
+          const c = payload.new as Record<string, unknown>;
+          const msgId = Number(c.id);
+          const reactions = JSON.parse(String(c.reactions_json || '{}'));
+          setAppState(prev => ({
+            ...prev,
+            chatMessages: (prev.chatMessages || []).map(m => (m.id === msgId ? { ...m, reactions } : m)),
+          }));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'chat_messages' },
+        () => {
+          fetchState();
+        }
+      )
+      .subscribe();
+
+    // Gentle 15s sync on hub/mailbox for incoming letters
+    const letterTimer =
+      activeTab === 'hub' || activeTab === 'mailbox'
+        ? setInterval(() => {
+            fetchState();
+          }, 15000)
+        : null;
+
+    return () => {
+      sb.removeChannel(channel);
+      if (letterTimer) clearInterval(letterTimer);
+    };
+  }, [appState.authenticated, appState.role, appState.myAssignment?.myCharName, activeTab, fetchState, triggerSfx]);
 
   const computeBottomOffsetY = () => {
     const track = sceneTrackRef.current;
@@ -602,6 +716,12 @@ export default function ShhcretApp() {
   };
 
   const unreadCount = (appState.letters || []).filter(l => l.side === 'partner' && !l.read).length;
+  const unreadChatCount =
+    activeTab === 'chat'
+      ? 0
+      : (appState.chatMessages || []).filter(
+          m => m.id > lastSeenChatId && m.nick !== myAssign?.myCharName
+        ).length;
   const logicalDay = appState.config?.logicalDay || 9;
   const seedStartDay = appState.config?.seedStartDay || logicalDay;
   const attendanceDaysList: number[] = [];
@@ -848,12 +968,19 @@ export default function ShhcretApp() {
                 </button>
 
                 <button onClick={() => setActiveTab('chat')} className="ornament-hang-delay ac-btn group mt-4 flex flex-col items-center focus:outline-none">
-                  <img
-                    src="/assets/orn5_chat.webp"
-                    alt="채팅방"
-                    className="w-[84px] h-[84px] sm:w-24 sm:h-24 object-contain transition group-hover:scale-105"
-                    style={{ filter: 'drop-shadow(0 0 14px rgba(253, 232, 176, 0.45))' }}
-                  />
+                  <div className="relative transition group-hover:scale-105">
+                    <img
+                      src="/assets/orn5_chat.webp"
+                      alt="채팅방"
+                      className="w-[84px] h-[84px] sm:w-24 sm:h-24 object-contain"
+                      style={{ filter: 'drop-shadow(0 0 14px rgba(253, 232, 176, 0.45))' }}
+                    />
+                    {unreadChatCount > 0 && (
+                      <span className="absolute top-1.5 right-1 min-w-6 h-6 px-1 rounded-full bg-[#D95D4E] border-2 border-[#FFFDF7] text-white text-xs flex items-center justify-center shadow-lg">
+                        {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                      </span>
+                    )}
+                  </div>
                   <span className="mt-1.5 text-sm sm:text-base text-[#FFFDF7] tracking-wide" style={{ textShadow: '0 2px 8px rgba(0,0,0,0.75)' }}>
                     채팅방
                   </span>
