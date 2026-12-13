@@ -107,7 +107,7 @@ export function AdminView({
               onChange={e => postAdmin({ action: 'setStartDay', day: Number(e.target.value) }, `출석 시작일을 12월 ${e.target.value}일로 설정했습니다.`)}
               className="rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1 text-xs font-bold text-amber-300 outline-none"
             >
-              {[9, 10, 12, 14, 16, 18, 20].map(d => (
+              {[13, 14, 15, 16, 17, 18, 19, 20].map(d => (
                 <option key={d} value={d}>
                   12월 {d}일
                 </option>
@@ -326,7 +326,7 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
     if (!stripRef.current || !vpRef.current) return;
     const cx = (vpRef.current.clientWidth || 320) / 2;
     const tx = cx - SLOT_CARD_W / 2 - offsetRef.current;
-    stripRef.current.style.transform = `translateX(${tx}px)`;
+    stripRef.current.style.transform = `translate3d(${tx}px, 0, 0)`;
   };
 
   const stageMembers = profiles.length > 0
@@ -365,7 +365,7 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
   }, [phase, spinning, stageMembers.length]);
 
   const remainingMembers = stageMembers.filter(m => !revealedNicks.includes(m.realName));
-  const currentProfile = profiles.find(p => p.realName === currentNick);
+  const currentProfile = profiles.find(p => p.realName === currentNick) || stageMembers.find(p => p.realName === currentNick);
 
   const handleSpin = () => {
     if (spinning || remainingMembers.length === 0) return;
@@ -376,8 +376,8 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
     const targetIdx = stageMembers.findIndex(m => m.realName === picked.realName);
     const cycleLen = stageMembers.length * SLOT_STEP_X;
     const startOff = offsetRef.current % cycleLen;
-    let targetOff = 3 * cycleLen + targetIdx * SLOT_STEP_X;
-    if (targetOff - startOff < cycleLen * 2.5) targetOff += cycleLen;
+    let targetOff = 2 * cycleLen + targetIdx * SLOT_STEP_X;
+    if (targetOff - startOff < cycleLen * 1.2) targetOff += cycleLen;
 
     const dur = 2200;
     const t0 = performance.now();
@@ -450,7 +450,7 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
           >
             <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-[118px] border-2 border-[#E8B94B] rounded-2xl shadow-[0_0_20px_rgba(232,185,75,0.45)] z-10" />
             <div ref={stripRef} className="flex items-center gap-[12px] will-change-transform">
-              {Array.from({ length: 9 }).flatMap((_, r) =>
+              {Array.from({ length: 4 }).flatMap((_, r) =>
                 stageMembers.map(m => (
                   <div
                     key={`${r}-${m.realName}`}
@@ -459,7 +459,7 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
                     <img
                       src={`/assets/avatars/avatar_${String(m.charId).padStart(2, '0')}.webp`}
                       alt={m.realName}
-                      className="rounded-xl object-cover"
+                      decoding="async" loading="eager" className="rounded-xl object-cover"
                       style={{ width: 72, height: 72 }}
                     />
                     <span className="text-xs font-bold text-[#FFFDF7] mt-1">{m.realName}</span>
