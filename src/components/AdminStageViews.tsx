@@ -166,7 +166,7 @@ export function AdminView({
           </p>
         </div>
 
-        {/* 7 Scoring Weights */}
+        {/* 5 Active Scoring Weights */}
         <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-white">점수 기준 가중치 설정</h3>
@@ -176,12 +176,9 @@ export function AdminView({
             {(
               [
                 ['partnerMatch', '내 짝꿍 맞히기'],
-                ['partnerMission', '짝꿍 미션 맞히기'],
-                ['ownMissionSuccess', '내 미션 성공'],
-                ['otherMatch', '다른 사람 미션 맞히기'],
-                ['letterSent', '편지 1통'],
+                ['otherMatch', '타인 미션 맞히기(최대 5명)'],
                 ['attendanceDay', '출석 1일'],
-                ['caughtPenalty', '내 미션 들킴(1명당)'],
+                ['letterSent', '편지 1통 (일 최대 2통)'],
               ] as Array<[keyof ScoringWeights, string]>
             ).map(([k, label]) => (
               <label
@@ -198,7 +195,7 @@ export function AdminView({
               </label>
             ))}
             <label className="col-span-2 flex items-center justify-between gap-2 rounded-lg bg-slate-800/80 px-3 py-2 border border-slate-700/70">
-              <span className="text-slate-300">내 정체 들킴 (1명당)</span>
+              <span className="text-slate-300">내 미션 들킴 (1명당)</span>
               <input
                 type="number"
                 value={weights.caughtPenalty}
@@ -332,9 +329,25 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
     stripRef.current.style.transform = `translateX(${tx}px)`;
   };
 
+  const stageMembers = profiles.length > 0
+    ? profiles
+    : activeCharacters.map(c => ({
+        charId: c.id,
+        charName: c.name,
+        realName: c.name,
+        partnerCharName: '',
+        partnerRealName: '',
+        mission: '',
+        babyPhotoUrl: '',
+        votes: [],
+        sentLetters: 0,
+        recvLetters: 0,
+        chatCount: 0,
+      }));
+
   useEffect(() => {
-    if (phase !== 'slot' || spinning || activeCharacters.length === 0) return;
-    const cycleLen = activeCharacters.length * SLOT_STEP_X;
+    if (phase !== 'slot' || spinning || stageMembers.length === 0) return;
+    const cycleLen = stageMembers.length * SLOT_STEP_X;
     offsetRef.current = Math.random() * cycleLen;
     let lastTs = performance.now();
     const tick = (now: number) => {
@@ -349,19 +362,19 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [phase, spinning, activeCharacters]);
+  }, [phase, spinning, stageMembers.length]);
 
-  const remainingChars = activeCharacters.filter(c => !revealedNicks.includes(c.name));
-  const currentProfile = profiles.find(p => p.charName === currentNick);
+  const remainingMembers = stageMembers.filter(m => !revealedNicks.includes(m.realName));
+  const currentProfile = profiles.find(p => p.realName === currentNick);
 
   const handleSpin = () => {
-    if (spinning || remainingChars.length === 0) return;
+    if (spinning || remainingMembers.length === 0) return;
     setSpinning(true);
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
 
-    const picked = remainingChars[Math.floor(Math.random() * remainingChars.length)];
-    const targetIdx = activeCharacters.findIndex(c => c.name === picked.name);
-    const cycleLen = activeCharacters.length * SLOT_STEP_X;
+    const picked = remainingMembers[Math.floor(Math.random() * remainingMembers.length)];
+    const targetIdx = stageMembers.findIndex(m => m.realName === picked.realName);
+    const cycleLen = stageMembers.length * SLOT_STEP_X;
     const startOff = offsetRef.current % cycleLen;
     let targetOff = 3 * cycleLen + targetIdx * SLOT_STEP_X;
     if (targetOff - startOff < cycleLen * 2.5) targetOff += cycleLen;
@@ -377,8 +390,8 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
         rafRef.current = requestAnimationFrame(tick);
       } else {
         setSpinning(false);
-        setCurrentNick(picked.name);
-        setRevealedNicks(prev => (prev.includes(picked.name) ? prev : [...prev, picked.name]));
+        setCurrentNick(picked.realName);
+        setRevealedNicks(prev => (prev.includes(picked.realName) ? prev : [...prev, picked.realName]));
         setCardsOpen({ baby: false, stats: false, identity: false });
         setPhase('reveal');
         confetti({ particleCount: 45, spread: 55, origin: { y: 0.6 } });
@@ -417,7 +430,7 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
         </button>
         <h2 className="text-base font-bold text-[#FDE8B0]">🎄 성탄 발표 무대</h2>
         <span className="px-2.5 py-1 rounded-full bg-[#E8B94B]/20 border border-[#E8B94B]/40 text-[10px] font-bold text-[#FDE8B0]">
-          {revealedNicks.length} / {activeCharacters.length} 공개
+          {revealedNicks.length} / {stageMembers.length} 공개
         </span>
       </div>
 
@@ -438,25 +451,25 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
             <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-[118px] border-2 border-[#E8B94B] rounded-2xl shadow-[0_0_20px_rgba(232,185,75,0.45)] z-10" />
             <div ref={stripRef} className="flex items-center gap-[12px] will-change-transform">
               {Array.from({ length: 9 }).flatMap((_, r) =>
-                activeCharacters.map(ch => (
+                stageMembers.map(m => (
                   <div
-                    key={`${r}-${ch.id}`}
+                    key={`${r}-${m.realName}`}
                     className="w-[112px] h-[126px] shrink-0 rounded-2xl bg-[#132644]/90 border border-white/15 p-2 flex flex-col items-center justify-center"
                   >
                     <img
-                      src={`/assets/avatars/avatar_${String(ch.id).padStart(2, '0')}.webp`}
-                      alt={ch.name}
+                      src={`/assets/avatars/avatar_${String(m.charId).padStart(2, '0')}.webp`}
+                      alt={m.realName}
                       className="rounded-xl object-cover"
                       style={{ width: 72, height: 72 }}
                     />
-                    <span className="text-xs font-bold text-[#FFFDF7] mt-1">{ch.name}</span>
+                    <span className="text-xs font-bold text-[#FFFDF7] mt-1">{m.realName}</span>
                   </div>
                 ))
               )}
             </div>
           </div>
 
-          {remainingChars.length > 0 ? (
+          {remainingMembers.length > 0 ? (
             <button
               type="button"
               disabled={spinning}
@@ -482,12 +495,12 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
           <div className="night-card p-4 flex items-center gap-4">
             <img
               src={`/assets/avatars/avatar_${String(currentProfile.charId).padStart(2, '0')}.webp`}
-              alt={currentProfile.charName}
+              alt={currentProfile.realName}
               className="w-24 h-24 rounded-2xl border-2 border-[#E8B94B] object-cover shadow-lg shrink-0"
             />
             <div className="min-w-0 flex-1">
               <span className="px-2 py-0.5 rounded-full bg-[#E8B94B]/20 text-[10px] font-bold text-[#FDE8B0]">오늘의 주인공</span>
-              <h3 className="mt-1 text-2xl font-extrabold text-[#FFFDF7]">{currentProfile.charName}</h3>
+              <h3 className="mt-1 text-2xl font-extrabold text-[#FFFDF7]">{currentProfile.realName}</h3>
               <p className="text-xs text-[#CBD5E1] mt-0.5">아래 카드를 원하는 순서대로 눌러 공개하세요!</p>
             </div>
           </div>
@@ -581,16 +594,16 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
                   <div className="flex items-center gap-3">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8B94B] text-lg font-extrabold text-[#2A1B0E]">!</span>
                     <div>
-                      <p className="text-sm font-bold text-[#FDE8B0]">진짜 이름 & 짝꿍 공개</p>
-                      <p className="text-[11px] text-[#CBD5E1]">드디어 정체를 밝힙니다!</p>
+                      <p className="text-sm font-bold text-[#FDE8B0]">비밀 키워드 & 짝꿍 공개</p>
+                      <p className="text-[11px] text-[#CBD5E1]">같은 키워드를 나눈 짝꿍과 미션을 확인해요!</p>
                     </div>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-[#E8B94B]/25 text-[11px] font-bold text-[#FDE8B0]">눌러서 공개</span>
                 </div>
               ) : (
                 <div className="space-y-2 text-center animate-pop">
-                  <p className="text-xs font-bold text-[#FDE8B0]">🎉 정체 공개!</p>
-                  <p className="text-2xl font-extrabold text-white">{currentProfile.realName}</p>
+                  <p className="text-xs font-bold text-[#FDE8B0]">🎉 비밀 공개!</p>
+                  <p className="text-xl font-extrabold text-white">키워드 &apos;{currentProfile.partnerCharName}&apos;</p>
                   <div className="rounded-xl bg-black/30 p-3 text-xs text-[#CBD5E1] space-y-1">
                     <p>
                       내가 챙겨준 짝꿍:{' '}
@@ -607,10 +620,10 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
 
           <button
             type="button"
-            onClick={() => setPhase(remainingChars.length > 0 ? 'slot' : 'podium')}
+            onClick={() => setPhase(remainingMembers.length > 0 ? 'slot' : 'podium')}
             className="ac-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#E8B94B] to-[#F2C963] text-[#2A1B0E] font-extrabold text-sm shadow-xl"
           >
-            {remainingChars.length > 0 ? '다음 슬롯 돌리기 →' : '🏆 전체 공개 완료! 최종 순위 발표하기 →'}
+            {remainingMembers.length > 0 ? '다음 슬롯 돌리기 →' : '🏆 전체 공개 완료! 최종 순위 발표하기 →'}
           </button>
         </div>
       )}
@@ -655,7 +668,7 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
                     <div>
                       <span className="text-xs font-bold text-[#FDE8B0]">{medals[rank]}</span>
                       <p className="text-lg font-extrabold text-white">
-                        {item.name} <span className="text-xs font-normal text-[#CBD5E1]">({item.charName})</span>
+                        {item.name} <span className="text-xs font-normal text-[#CBD5E1]"></span>
                       </p>
                     </div>
                     <div className="text-right">

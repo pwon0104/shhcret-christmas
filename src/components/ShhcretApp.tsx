@@ -11,7 +11,7 @@ import {
   MISSIONS,
   SEAL_LABELS,
 } from '@/lib/constants';
-import { BGM_TRACKS, playSfx, SfxType } from '@/lib/audio';
+import { BGM_TRACKS, isBgmPlayingNow, playSfx, setBgmMasterVolume, startBgmTrack, stopBgmTrack, SfxType } from '@/lib/audio';
 import { getBrowserSupabase } from '@/lib/supabaseClient';
 import { AdminView, StageView } from './AdminStageViews';
 import CorkDeductionModal from './CorkDeductionModal';
@@ -95,7 +95,6 @@ export default function ShhcretApp() {
   const [isMuted, setIsMuted] = useState(false);
   const [bgmPlaying, setBgmPlaying] = useState(false);
   const [showAudioMenu, setShowAudioMenu] = useState(false);
-  const bgmAudioRef = useRef<HTMLAudioElement>(null);
   const audioMenuRef = useRef<HTMLDivElement>(null);
 
   const triggerSfx = useCallback(
@@ -123,42 +122,39 @@ export default function ShhcretApp() {
     }
   }, []);
 
-  // Sync audio element volume & mute state
+  // Sync Web Audio BGM GainNode volume & mute state
   useEffect(() => {
-    const audio = bgmAudioRef.current;
-    if (!audio) return;
-    audio.volume = isMuted ? 0 : bgmVolume;
-    audio.muted = isMuted;
-  }, [bgmVolume, isMuted, bgmIndex]);
+    setBgmMasterVolume(isMuted ? 0 : bgmVolume);
+  }, [bgmVolume, isMuted]);
 
-  // Attempt autoplay on mount and unlock on first user interaction (mobile/desktop)
+  // Unlock and start Web Audio BGM on user interaction (works reliably on iOS Safari & mobile)
   useEffect(() => {
-    const audio = bgmAudioRef.current;
-    if (!audio) return;
+    const trackSrc = (BGM_TRACKS[bgmIndex] || BGM_TRACKS[0]).src;
 
-    const tryPlay = () => {
+    const unlockAndPlay = () => {
       if (isMuted) return;
-      audio
-        .play()
-        .then(() => setBgmPlaying(true))
-        .catch(() => {});
-    };
-
-    tryPlay();
-
-    const unlock = () => {
-      if (!isMuted && audio.paused) {
-        tryPlay();
+      if (!isBgmPlayingNow()) {
+        startBgmTrack(trackSrc, bgmVolume).then(ok => {
+          if (ok) setBgmPlaying(true);
+        });
       }
     };
 
-    window.addEventListener('pointerdown', unlock, { passive: true });
-    window.addEventListener('keydown', unlock, { passive: true });
+    unlockAndPlay();
+
+    window.addEventListener('pointerdown', unlockAndPlay, { passive: true });
+    window.addEventListener('keydown', unlockAndPlay, { passive: true });
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('pointerdown', unlockAndPlay);
+      window.removeEventListener('keydown', unlockAndPlay);
     };
-  }, [isMuted, bgmIndex]);
+  }, [isMuted, bgmIndex, bgmVolume]);
+
+  useEffect(() => {
+    return () => {
+      stopBgmTrack();
+    };
+  }, []);
 
   // Close audio popover on outside click
   useEffect(() => {
@@ -176,34 +172,28 @@ export default function ShhcretApp() {
     triggerSfx('tap');
     setBgmIndex(idx);
     if (isMuted) setIsMuted(false);
-    setTimeout(() => {
-      const audio = bgmAudioRef.current;
-      if (audio) {
-        audio.currentTime = 0;
-        audio
-          .play()
-          .then(() => setBgmPlaying(true))
-          .catch(() => {});
-      }
-    }, 30);
+    const track = BGM_TRACKS[idx] || BGM_TRACKS[0];
+    startBgmTrack(track.src, bgmVolume).then(ok => {
+      if (ok) setBgmPlaying(true);
+    });
   };
 
   const handleVolumeChange = (val: number) => {
     const clamped = Math.min(1, Math.max(0, val));
     setBgmVolume(clamped);
     if (clamped > 0 && isMuted) setIsMuted(false);
+    setBgmMasterVolume(clamped);
     try {
       localStorage.setItem('shhcret_bgm_vol', String(clamped));
       if (clamped > 0) localStorage.setItem('shhcret_muted', 'false');
     } catch {
       // ignore
     }
-    const audio = bgmAudioRef.current;
-    if (audio && audio.paused && clamped > 0) {
-      audio
-        .play()
-        .then(() => setBgmPlaying(true))
-        .catch(() => {});
+    if (clamped > 0 && !isBgmPlayingNow()) {
+      const track = BGM_TRACKS[bgmIndex] || BGM_TRACKS[0];
+      startBgmTrack(track.src, clamped).then(ok => {
+        if (ok) setBgmPlaying(true);
+      });
     }
   };
 
@@ -215,14 +205,12 @@ export default function ShhcretApp() {
     } catch {
       // ignore
     }
-    if (!next) {
-      const audio = bgmAudioRef.current;
-      if (audio && audio.paused) {
-        audio
-          .play()
-          .then(() => setBgmPlaying(true))
-          .catch(() => {});
-      }
+    setBgmMasterVolume(next ? 0 : bgmVolume);
+    if (!next && !isBgmPlayingNow()) {
+      const track = BGM_TRACKS[bgmIndex] || BGM_TRACKS[0];
+      startBgmTrack(track.src, bgmVolume).then(ok => {
+        if (ok) setBgmPlaying(true);
+      });
     }
   };
 
@@ -712,11 +700,15 @@ export default function ShhcretApp() {
 
   // Secret & Deduction
   const handleSaveDeduction = async (nick: string, updated: DeductionEntry) => {
-    await fetch('/api/secret', {
+    const res = await fetch('/api/secret', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'saveDeduction', targetNick: nick, ...updated }),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || '저장에 실패했습니다.');
+    }
     await fetchState();
   };
 
@@ -790,15 +782,7 @@ export default function ShhcretApp() {
         }}
         className="relative z-10 max-w-[430px] w-full mx-auto min-h-[100svh] flex flex-col px-3.5 py-3"
       >
-        {/* Background Music Element (Single random track looped infinitely) */}
-        <audio
-          ref={bgmAudioRef}
-          src={BGM_TRACKS[bgmIndex].src}
-          loop
-          preload="auto"
-          onPlay={() => setBgmPlaying(true)}
-          onPause={() => setBgmPlaying(false)}
-        />
+
 
         {/* Top-Right Music Control Button & Popover */}
         <div ref={audioMenuRef} className="absolute top-3 right-3.5 z-50">
@@ -862,14 +846,36 @@ export default function ShhcretApp() {
                   <span>음량</span>
                   <span>{isMuted ? '0%' : `${Math.round(bgmVolume * 100)}%`}</span>
                 </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={isMuted ? 0 : Math.round(bgmVolume * 100)}
-                  onChange={e => handleVolumeChange(Number(e.target.value) / 100)}
-                  className="w-full h-1.5 rounded-lg appearance-none cursor-pointer bg-white/20 accent-[#E8B94B]"
-                />
+                <div className="flex items-center gap-2 py-1">
+                  <button
+                    type="button"
+                    data-sfx="custom"
+                    onClick={() => handleVolumeChange(Math.max(0, Math.round(bgmVolume * 100) - 10) / 100)}
+                    className="w-7 h-7 shrink-0 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-[#FDE8B0] flex items-center justify-center"
+                    aria-label="음량 줄이기"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={isMuted ? 0 : Math.round(bgmVolume * 100)}
+                    onInput={e => handleVolumeChange(Number((e.target as HTMLInputElement).value) / 100)}
+                    onChange={e => handleVolumeChange(Number(e.target.value) / 100)}
+                    className="w-full h-2.5 rounded-lg cursor-pointer bg-white/20 accent-[#E8B94B] touch-none"
+                  />
+                  <button
+                    type="button"
+                    data-sfx="custom"
+                    onClick={() => handleVolumeChange(Math.min(100, Math.round(bgmVolume * 100) + 10) / 100)}
+                    className="w-7 h-7 shrink-0 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-[#FDE8B0] flex items-center justify-center"
+                    aria-label="음량 높이기"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1299,7 +1305,7 @@ export default function ShhcretApp() {
         {/* 4. CHATROOM */}
         {activeTab === 'chat' && (
           <section className="flex flex-col h-[calc(100svh-52px)] space-y-2.5 animate-pop">
-            <div className="flex items-center justify-between shrink-0 pt-1">
+            <div className="flex items-center justify-start gap-2 shrink-0 pt-1 pr-12">
               <button
                 type="button"
                 onClick={() => setActiveTab('hub')}
@@ -1472,7 +1478,7 @@ export default function ShhcretApp() {
         {/* 5. MAILBOX */}
         {activeTab === 'mailbox' && (
           <section className="space-y-3 animate-pop pb-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-start gap-2 pt-1 pr-12">
               <button
                 type="button"
                 onClick={() => (mailboxMode === 'menu' ? setActiveTab('hub') : setMailboxMode('menu'))}
@@ -1844,8 +1850,10 @@ export default function ShhcretApp() {
                 <div className="grid grid-cols-3 gap-1.5 text-[10px]">
                   {[
                     ['내 짝꿍 맞히기', appState.config.scoringWeights.partnerMatch],
-                    ['타인 미션 맞히기', appState.config.scoringWeights.otherMatch],
+                    ['타인 미션(최대5)', appState.config.scoringWeights.otherMatch],
                     ['내 미션 들킴', appState.config.scoringWeights.caughtPenalty],
+                    ['출석 1일', appState.config.scoringWeights.attendanceDay],
+                    ['우편(일 최대2)', appState.config.scoringWeights.letterSent],
                   ].map(([label, val]) => (
                     <div key={String(label)} className="flex items-center justify-between rounded-lg bg-white/5 px-2 py-1 border border-white/10">
                       <span className="truncate text-[#CBD5E1]">{label}</span>
@@ -1859,9 +1867,9 @@ export default function ShhcretApp() {
             )}
 
             <div className="flex items-center justify-between px-1 pt-1">
-              <span className="text-xs font-semibold text-[#CBD5E1]">다른 사람 미션 추리 (눌러서 추리 · 저장)</span>
+              <span className="text-xs font-semibold text-[#CBD5E1]">다른 사람 미션 추리 (최대 5명)</span>
               <span className="text-[11px] font-bold text-[#FDE8B0]">
-                {missionGuessesCount}명 선택됨
+                {missionGuessesCount} / 5명 선택됨
               </span>
             </div>
 

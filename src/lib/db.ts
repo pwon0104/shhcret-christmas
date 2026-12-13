@@ -110,7 +110,7 @@ export async function calculateAllScores(sb: SupabaseClient) {
       sb.from('members').select('name, own_mission_completed, partner_mission_guess').order('created_at', { ascending: true }),
       sb.from('assignments').select('member_name, char_name, partner_char_name, partner_real_name, mission'),
       sb.from('deductions').select('owner_name, target_nick, final_guess'),
-      sb.from('letters').select('from_user'),
+      sb.from('letters').select('from_user, logical_day'),
       sb.from('attendance').select('member_name'),
     ]);
 
@@ -124,9 +124,20 @@ export async function calculateAllScores(sb: SupabaseClient) {
     if (d.final_guess) guessMap.get(d.owner_name)![d.target_nick] = d.final_guess;
   }
 
-  const letterMap = new Map<string, number>();
+  const letterDayMap = new Map<string, Map<number, number>>();
   for (const l of lettersData || []) {
-    letterMap.set(l.from_user, (letterMap.get(l.from_user) || 0) + 1);
+    if (!letterDayMap.has(l.from_user)) letterDayMap.set(l.from_user, new Map());
+    const dm = letterDayMap.get(l.from_user)!;
+    const day = Number((l as { logical_day?: number }).logical_day || 0);
+    dm.set(day, (dm.get(day) || 0) + 1);
+  }
+  const letterMap = new Map<string, number>();
+  for (const [user, dm] of Array.from(letterDayMap.entries())) {
+    let capped = 0;
+    for (const cnt of Array.from(dm.values())) {
+      capped += Math.min(2, cnt);
+    }
+    letterMap.set(user, capped);
   }
 
   const attendMap = new Map<string, number>();

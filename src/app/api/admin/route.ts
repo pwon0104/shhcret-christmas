@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { DEFAULT_SCORING_WEIGHTS } from '@/lib/constants';
 import { ensureInitialized, rebuildAssignmentsInDb } from '@/lib/db';
 import { getLogicalEventDayKST } from '@/lib/game';
 import { getSession } from '@/lib/session';
@@ -74,6 +75,7 @@ export async function POST(req: Request) {
       sb.from('app_config').upsert([
         { key: 'is_started', value: '0' },
         { key: 'secret_open', value: '0' },
+        { key: 'scoring_weights_json', value: JSON.stringify(DEFAULT_SCORING_WEIGHTS) },
       ]),
       sb.from('chat_messages').delete().neq('id', -1),
       sb.from('letters').delete().neq('id', -1),

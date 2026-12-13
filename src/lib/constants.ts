@@ -30,12 +30,12 @@ export const DEFAULT_MEMBERS: string[] = [
 ];
 
 export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
-  partnerMatch: 20,
+  partnerMatch: 30,
   partnerMission: 0,
   ownMissionSuccess: 0,
   otherMatch: 10,
-  letterSent: 0,
-  attendanceDay: 0,
+  letterSent: 1,
+  attendanceDay: 1,
   caughtPenalty: -5,
 };
 
