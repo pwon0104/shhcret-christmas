@@ -26,6 +26,22 @@ export async function POST(req: Request) {
     const marksJson = body.marks ? JSON.stringify(body.marks) : existing?.marks_json || '{}';
     const finalGuess = typeof body.finalGuess === 'string' ? body.finalGuess : existing?.final_guess || '';
 
+    if (targetNick !== '__partner__' && finalGuess && !existing?.final_guess) {
+      const { data: myRows } = await sb
+        .from('deductions')
+        .select('target_nick, final_guess')
+        .eq('owner_name', session.name);
+      const countOthers = (myRows || []).filter(
+        r => r.target_nick !== '__partner__' && r.target_nick !== targetNick && Boolean(r.final_guess)
+      ).length;
+      if (countOthers >= 5) {
+        return NextResponse.json(
+          { error: '다른 사람 미션 추리는 최대 5명까지만 선택할 수 있어요! 기존 선택을 해제한 뒤 골라주세요.' },
+          { status: 400 }
+        );
+      }
+    }
+
     await sb.from('deductions').upsert(
       {
         owner_name: session.name,
