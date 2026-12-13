@@ -37,7 +37,7 @@ export async function GET() {
     const ch = CHARACTERS.find(c => c.id === a.char_id) || CHARACTERS[0];
     const votes: Record<string, number> = {};
     for (const d of allDeductions) {
-      if (d.target_nick === a.char_name && d.final_guess) {
+      if (d.target_nick === a.member_name && d.final_guess) {
         votes[d.final_guess] = (votes[d.final_guess] || 0) + 1;
       }
     }
@@ -56,7 +56,7 @@ export async function GET() {
       votes: voteList,
       sentLetters: letters.filter(l => l.from_user === a.member_name).length,
       recvLetters: letters.filter(l => l.to_user === a.member_name).length,
-      chatCount: chats.filter(c => c.nick === a.char_name).length,
+      chatCount: chats.filter(c => c.nick === a.member_name || c.nick === a.char_name).length,
     };
   });
 
