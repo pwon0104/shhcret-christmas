@@ -17,13 +17,15 @@ export async function GET() {
     getConfigMap(sb),
     getScoringWeights(sb),
     sb.from('members').select('name, pin_hash, baby_photo_url, secret_submitted').order('created_at', { ascending: true }),
-    sb.from('assignments').select('char_id'),
+    sb.from('assignments').select('member_name, char_id'),
   ]);
 
   const logicalDay = getLogicalEventDayKST();
   const memberRows = memberRowsData || [];
   const members = memberRows.map(r => r.name);
   const activeCharIds = new Set((assignRowsData || []).map(r => r.char_id));
+  const memberAvatars: Record<string, number> = {};
+  for (const r of assignRowsData || []) memberAvatars[r.member_name] = r.char_id;
   const activeCharacters = CHARACTERS.filter(c => activeCharIds.has(c.id));
 
   if (session.role === 'admin') {
@@ -55,15 +57,15 @@ export async function GET() {
     { data: myAssign },
     { data: chatRows },
     { data: letterRows },
-    { data: sentTodayRow },
+    { data: sentTodayRows },
     { data: attendRows },
     { data: deductRows },
   ] = await Promise.all([
     sb.from('members').select('*').eq('name', session.name).maybeSingle(),
-    sb.from('assignments').select('char_name, partner_char_name, mission').eq('member_name', session.name).maybeSingle(),
+    sb.from('assignments').select('char_id, char_name, partner_char_name, mission').eq('member_name', session.name).maybeSingle(),
     sb.from('chat_messages').select('*').order('id', { ascending: true }),
     sb.from('letters').select('*').or(`from_user.eq.${session.name},to_user.eq.${session.name}`).order('id', { ascending: true }),
-    sb.from('letters').select('id').eq('from_user', session.name).eq('logical_day', logicalDay).maybeSingle(),
+    sb.from('letters').select('to_user').eq('from_user', session.name).eq('logical_day', logicalDay),
     sb.from('attendance').select('logical_day').eq('member_name', session.name).order('logical_day', { ascending: true }),
     sb.from('deductions').select('target_nick, memo, marks_json, final_guess').eq('owner_name', session.name),
   ]);
@@ -93,9 +95,11 @@ export async function GET() {
       scoringWeights,
     },
     members,
+    memberAvatars,
     activeCharacters,
     myAssignment: myAssign
       ? {
+          myCharId: myAssign.char_id,
           myCharName: myAssign.char_name,
           partnerCharName: myAssign.partner_char_name,
           mission: myAssign.mission,
@@ -122,12 +126,14 @@ export async function GET() {
       id: l.id,
       day: l.day_label,
       side: l.from_user === me.name ? 'me' : 'partner',
+      toUser: l.to_user,
       read: l.from_user === me.name ? true : Boolean(l.read_by_partner),
       paperId: l.paper_id,
       fontId: l.font_id,
       text: l.text,
     })),
-    sentToday: Boolean(sentTodayRow),
+    sentToday: false,
+    sentTodayTo: (sentTodayRows || []).map(r => r.to_user),
     attendanceDays: (attendRows || []).map(r => r.logical_day),
     deductions,
   });

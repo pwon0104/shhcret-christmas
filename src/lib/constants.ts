@@ -5,6 +5,12 @@ export interface CharacterInfo {
   animal: string;
 }
 
+export interface KeywordInfo {
+  word: string;
+  emoji: string;
+  verseHint: string;
+}
+
 export interface ScoringWeights {
   partnerMatch: number;
   partnerMission: number;
@@ -19,18 +25,30 @@ export const DEFAULT_MEMBERS: string[] = [
   '은정', '박원', '세희', '재환',
   '의현', '시현', '재원', '엘리',
   '은혁', '수아', '지영', '은채',
-  '혜은', '현주', '숭주', '병엽',
+  '혜은', '현주', '숭주',
 ];
 
 export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
-  partnerMatch: 50,
-  partnerMission: 20,
-  ownMissionSuccess: 20,
-  otherMatch: 3,
-  letterSent: 2,
-  attendanceDay: 2,
-  caughtPenalty: -3,
+  partnerMatch: 20,
+  partnerMission: 0,
+  ownMissionSuccess: 0,
+  otherMatch: 10,
+  letterSent: 0,
+  attendanceDay: 0,
+  caughtPenalty: -5,
 };
+
+export const KEYWORDS: KeywordInfo[] = [
+  { word: '별', emoji: '⭐', verseHint: '마태복음 2:2' },
+  { word: '빛', emoji: '✨', verseHint: '요한복음 8:12' },
+  { word: '소금', emoji: '🧂', verseHint: '마태복음 5:13' },
+  { word: '나무', emoji: '🌳', verseHint: '시편 1:3' },
+  { word: '물', emoji: '💧', verseHint: '요한복음 4:14' },
+  { word: '길', emoji: '🛤️', verseHint: '요한복음 14:6' },
+  { word: '문', emoji: '🚪', verseHint: '요한복음 10:9' },
+  { word: '열매', emoji: '🍎', verseHint: '갈라디아서 5:22' },
+  { word: '돌', emoji: '🪨', verseHint: '시편 118:22' },
+];
 
 export const CHARACTERS: CharacterInfo[] = [
   { id: 1, name: '루나', meaning: '달빛', animal: '토끼' },
@@ -54,24 +72,24 @@ export const CHARACTERS: CharacterInfo[] = [
 ];
 
 export const MISSIONS: string[] = [
-  '주일 예배 후 짝꿍에게 먼저 밝게 인사하기',
-  '짝꿍의 최근 근황이나 기도제목 슬쩍 물어보기',
-  '짝꿍이 좋아하는 간식이나 음료 취향 알아내기',
-  '짝꿍에게 성경 말씀 한 구절 익명 편지로 보내기',
-  '단체 모임에서 짝꿍과 하이파이브 한 번 하기',
-  '짝꿍이 한 말에 가장 크게 리액션·공감해 주기',
-  '짝꿍의 장점 두 가지를 찾아 진심으로 칭찬하기',
-  '일주일에 3번 이상 짝꿍을 위해 중보기도하기',
-  '짝꿍의 MBTI나 취미 자연스럽게 대화로 알아내기',
-  '짝꿍이 올린 사진이나 이야기에 따뜻하게 반응하기',
-  '모임 때 짝꿍 자리나 물 한 잔 슬쩍 챙겨주기',
-  '짝꿍의 올해 감사 제목 한 가지 물어보기',
-  '짝꿍에게 어울리는 겨울 찬양 한 곡 추천해 주기',
-  '짝꿍이 사진 찍을 때 자연스럽게 프레임에 함께 들어가기',
-  '짝꿍의 별명이나 이름 뜻 물어보며 대화 나누기',
-  '짝꿍에게 손글씨 느낌으로 긴 편지 한 통 보내기',
-  '모임 끝날 때 짝꿍에게 조심히 들어가라고 인사하기',
-  '성탄절 당일 짝꿍에게 줄 작은 정성 선물 준비하기',
+  '청년부원 3명에게 올해 가장 감사했던 일 물어보기',
+  '청년부원 3명에게 좋아하는 찬양 물어보기',
+  '청년부원 3명에게 내년 기도제목 물어보기',
+  '서로 다른 3명에게 구체적인 칭찬하기',
+  '청년부원 3명에게 버킷리스트나 이루고 싶은 꿈 물어보기',
+  '청년부원 3명에게 좋아하는 성경 구절 물어보기',
+  '청년부원 3명에게 크리스마스 추억 물어보기',
+  '평소 연락하지 않던 청년 3명에게 안부 묻기',
+  '청년부원 3명에게 응원 메시지 보내기',
+  '청년부원 3명에게 요즘 가장 행복한 순간 물어보기',
+  '청년부원 3명에게 찬양 추천해 주기',
+  '청년부원 3명에게 감사 메시지 보내기',
+  '청년부원 3명에게 좋아하는 성경 인물 물어보기',
+  '청년부원 3명에게 내년에 이루고 싶은 목표 물어보기',
+  '청년부원 3명에게 올해 받은 은혜 물어보기',
+  '청년부원 3명에게 어울리는 성경 말씀 보내기',
+  '청년부원 3명에게 스트레스 해소법 물어보기',
+  '청년부원 3명에게 서로의 첫인상 물어보기',
 ];
 
 export const LETTER_PAPERS = [

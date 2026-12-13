@@ -19,28 +19,42 @@ export async function POST(req: Request) {
     if (!text) return NextResponse.json({ error: '편지 내용을 적어주세요.' }, { status: 400 });
 
     const logicalDay = getLogicalEventDayKST();
+    const requestedTo = String(body.toUser || '').trim();
+    let recipient = requestedTo;
+
+    if (recipient) {
+      if (recipient === session.name) {
+        return NextResponse.json({ error: '본인에게는 편지를 보낼 수 없어요.' }, { status: 400 });
+      }
+      const { data: targetMem } = await sb.from('members').select('name').eq('name', recipient).maybeSingle();
+      if (!targetMem) {
+        return NextResponse.json({ error: '받는 분을 찾을 수 없습니다.' }, { status: 400 });
+      }
+    } else {
+      const { data: assign } = await sb
+        .from('assignments')
+        .select('partner_real_name')
+        .eq('member_name', session.name)
+        .maybeSingle();
+      if (!assign) return NextResponse.json({ error: '배정 정보가 없습니다.' }, { status: 400 });
+      recipient = assign.partner_real_name;
+    }
+
     const { data: existing } = await sb
       .from('letters')
       .select('id')
       .eq('from_user', session.name)
+      .eq('to_user', recipient)
       .eq('logical_day', logicalDay)
       .maybeSingle();
 
     if (existing) {
-      return NextResponse.json({ error: '오늘은 이미 편지를 보냈어요! 새벽 4시 이후에 다시 쓸 수 있어요.' }, { status: 400 });
+      return NextResponse.json({ error: `${recipient} 님에게는 오늘 이미 편지를 보냈어요! 새벽 4시 이후에 다시 보낼 수 있어요.` }, { status: 400 });
     }
-
-    const { data: assign } = await sb
-      .from('assignments')
-      .select('partner_real_name')
-      .eq('member_name', session.name)
-      .maybeSingle();
-
-    if (!assign) return NextResponse.json({ error: '배정 정보가 없습니다.' }, { status: 400 });
 
     await sb.from('letters').insert({
       from_user: session.name,
-      to_user: assign.partner_real_name,
+      to_user: recipient,
       day_label: `12월 ${logicalDay}일`,
       logical_day: logicalDay,
       paper_id: paperId,

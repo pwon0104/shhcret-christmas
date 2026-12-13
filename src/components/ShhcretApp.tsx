@@ -5,6 +5,7 @@ import confetti from 'canvas-confetti';
 import { User, KeyRound, Sparkles, ArrowLeft, Music2, Volume2, VolumeX } from 'lucide-react';
 import {
   CHARACTERS,
+  KEYWORDS,
   LETTER_FONTS,
   LETTER_PAPERS,
   MISSIONS,
@@ -66,6 +67,7 @@ export default function ShhcretApp() {
   const [selectedPaperId, setSelectedPaperId] = useState(2);
   const [selectedFontId, setSelectedFontId] = useState(1);
   const [noteContent, setNoteContent] = useState('');
+  const [letterToUser, setLetterToUser] = useState('');
   const [openingLetter, setOpeningLetter] = useState<LetterItem | null>(null);
   const [letterOpenedStep, setLetterOpenedStep] = useState(false);
 
@@ -310,7 +312,7 @@ export default function ShhcretApp() {
             if (list.some(m => m.id === incoming.id)) return prev;
             return { ...prev, chatMessages: [...list, incoming] };
           });
-          if (incoming.nick && incoming.nick !== appState.myAssignment?.myCharName) {
+          if (incoming.nick && incoming.nick !== appState.name) {
             triggerSfx('pop');
           }
           setTimeout(() => {
@@ -352,7 +354,7 @@ export default function ShhcretApp() {
       sb.removeChannel(channel);
       if (letterTimer) clearInterval(letterTimer);
     };
-  }, [appState.authenticated, appState.role, appState.myAssignment?.myCharName, activeTab, fetchState, triggerSfx]);
+  }, [appState.authenticated, appState.role, appState.name, activeTab, fetchState, triggerSfx]);
 
   const computeBottomOffsetY = () => {
     const track = sceneTrackRef.current;
@@ -498,7 +500,7 @@ export default function ShhcretApp() {
     }
     setSlotPhase('idle');
     setSlotBtnText('뽑기!');
-    const cycleLen = slotStage <= 2 ? activeCharacters.length * SLOT_STEP_X : MISSIONS.length * MISSION_STEP_Y;
+    const cycleLen = slotStage === 1 ? activeCharacters.length * SLOT_STEP_X : slotStage === 2 ? KEYWORDS.length * SLOT_STEP_X : MISSIONS.length * MISSION_STEP_Y;
     slotOffsetRef.current = Math.random() * cycleLen;
     let lastTs = performance.now();
     const pxPerSec = slotStage <= 2 ? 78 : 48;
@@ -554,13 +556,13 @@ export default function ShhcretApp() {
     setSlotBtnText('두구두구...');
 
     const isCharStage = slotStage <= 2;
-    const listLen = isCharStage ? activeCharacters.length : MISSIONS.length;
+    const listLen = slotStage === 1 ? activeCharacters.length : slotStage === 2 ? KEYWORDS.length : MISSIONS.length;
     const stepSize = isCharStage ? SLOT_STEP_X : MISSION_STEP_Y;
     const cycleLen = listLen * stepSize;
 
     let targetIdx = 0;
     if (slotStage === 1) targetIdx = activeCharacters.findIndex(c => c.name === myAssign.myCharName);
-    else if (slotStage === 2) targetIdx = activeCharacters.findIndex(c => c.name === myAssign.partnerCharName);
+    else if (slotStage === 2) targetIdx = KEYWORDS.findIndex(k => k.word === myAssign.partnerCharName);
     else targetIdx = MISSIONS.indexOf(myAssign.mission);
     if (targetIdx < 0) targetIdx = 0;
 
@@ -598,10 +600,10 @@ export default function ShhcretApp() {
               triggerSfx('sparkle');
               confetti({ particleCount: 55, spread: 55, origin: { y: 0.6 } });
               if (slotStage === 1) {
-                showToast(`내 캐릭터 '${myAssign.myCharName}' 당첨!`);
-                setSlotBtnText('다음 (짝꿍 뽑기) →');
+                showToast(`내 동물 프사 '${myAssign.myCharName}' 당첨!`);
+                setSlotBtnText('다음 (키워드 뽑기) →');
               } else if (slotStage === 2) {
-                showToast(`내 짝꿍 '${myAssign.partnerCharName}' 매칭!`);
+                showToast(`내 비밀 키워드 '${myAssign.partnerCharName}' 당첨!`);
                 setSlotBtnText('다음 (미션 뽑기) →');
               } else {
                 showToast('내 미션까지 모두 뽑았어요!');
@@ -662,11 +664,14 @@ export default function ShhcretApp() {
   // Mailbox actions
   const handleSendLetter = async () => {
     const txt = noteContent.trim();
+    const otherMembersList = (appState.members || []).filter(m => m !== appState.name);
+    const recipient = letterToUser || otherMembersList[0] || '';
+    if (!recipient) return showToast('받는 분을 선택해 주세요.');
     if (!txt) return showToast('편지 내용을 적어주세요.');
     const res = await fetch('/api/letters', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'send', text: txt, paperId: selectedPaperId, fontId: selectedFontId }),
+      body: JSON.stringify({ action: 'send', toUser: recipient, text: txt, paperId: selectedPaperId, fontId: selectedFontId }),
     });
     const data = await res.json();
     if (!res.ok) return showToast(data.error || '편지를 보내지 못했습니다.');
@@ -720,7 +725,7 @@ export default function ShhcretApp() {
     activeTab === 'chat'
       ? 0
       : (appState.chatMessages || []).filter(
-          m => m.id > lastSeenChatId && m.nick !== myAssign?.myCharName
+          m => m.id > lastSeenChatId && m.nick !== appState.name
         ).length;
   const logicalDay = appState.config?.logicalDay || 9;
   const seedStartDay = appState.config?.seedStartDay || logicalDay;
@@ -733,14 +738,11 @@ export default function ShhcretApp() {
   const getCharByName = (name?: string) => CHARACTERS.find(c => c.name === name) || CHARACTERS[0];
   const getAvatarSrc = (charId: number) => `/assets/avatars/avatar_${String(charId).padStart(2, '0')}.webp`;
 
-  const otherChars = myAssign
-    ? activeCharacters.filter(c => c.name !== myAssign.myCharName && c.name !== myAssign.partnerCharName)
-    : activeCharacters;
-
-  const secretGuessesCount = myAssign
-    ? [myAssign.partnerCharName, ...otherChars.map(c => c.name)].filter(n => appState.deductions?.[n]?.finalGuess).length
-    : 0;
-  const secretTargetsTotal = myAssign ? otherChars.length + 1 : activeCharacters.length;
+  const otherMembers = (appState.members || []).filter(m => m !== appState.name);
+  const myKeywordInfo = KEYWORDS.find(k => k.word === myAssign?.partnerCharName);
+  const partnerGuess = appState.deductions?.['__partner__']?.finalGuess || '';
+  const missionGuessesCount = otherMembers.filter(m => appState.deductions?.[m]?.finalGuess).length;
+  const getMemberAvatarId = (memberName?: string) => (memberName ? appState.memberAvatars?.[memberName] || 1 : 1);
 
   return (
     <div className="relative min-h-[100svh]">
@@ -958,12 +960,12 @@ export default function ShhcretApp() {
                 <button onClick={() => setActiveTab('partner')} className="ornament-hang ac-btn group flex flex-col items-center focus:outline-none">
                   <img
                     src="/assets/orn5_partner.webp"
-                    alt="내 짝꿍"
+                    alt="내 프로필"
                     className="w-[84px] h-[84px] sm:w-24 sm:h-24 object-contain transition group-hover:scale-105"
                     style={{ filter: 'drop-shadow(0 0 14px rgba(253, 232, 176, 0.45))' }}
                   />
                   <span className="mt-1.5 text-sm sm:text-base text-[#FFFDF7] tracking-wide" style={{ textShadow: '0 2px 8px rgba(0,0,0,0.75)' }}>
-                    내 짝꿍
+                    내 프로필
                   </span>
                 </button>
 
@@ -1099,14 +1101,14 @@ export default function ShhcretApp() {
                     {slotStage}단계 / 3단계
                   </span>
                   <h2 className="text-3xl text-[#FFFDF7]">
-                    {slotStage === 1 ? '1단계: 내 캐릭터' : slotStage === 2 ? '2단계: 내 짝꿍' : '3단계: 내 개인 미션'}
+                    {slotStage === 1 ? '1단계: 내 동물 프사' : slotStage === 2 ? '2단계: 비밀 키워드' : '3단계: 개인 미션'}
                   </h2>
                   <p className="text-xs text-[#CBD5E1] mt-1">
                     {slotStage === 1
-                      ? '버튼을 눌러 나만의 겨울 동물 친구를 뽑아보세요!'
+                      ? '단톡방에서 쓸 나만의 귀여운 동물 프사를 뽑아보세요!'
                       : slotStage === 2
-                      ? '이제 내가 챙겨줄 비밀 짝꿍 동물을 뽑아보세요!'
-                      : '마지막으로 크리스마스까지 수행할 미션을 뽑아보세요!'}
+                      ? '나와 같은 키워드를 뽑은 사람이 비밀 짝꿍이에요!'
+                      : '크리스마스까지 비밀로 수행할 미션을 뽑아보세요!'}
                   </p>
                 </div>
 
@@ -1124,17 +1126,29 @@ export default function ShhcretApp() {
                       <div className="w-0 h-0 border-l-[7px] border-r-[7px] border-t-[8px] border-l-transparent border-r-transparent border-t-[#E8B94B] mx-auto -mt-0.5" />
                     </div>
                     <div ref={slotStripRef} className="absolute top-[12px] left-0 flex items-center gap-[12px] will-change-transform">
-                      {Array.from({ length: 9 }).flatMap((_, r) =>
-                        activeCharacters.map(ch => (
-                          <div
-                            key={`${r}-${ch.id}`}
-                            className="w-[112px] h-[132px] shrink-0 rounded-2xl bg-[#132644]/90 border border-white/15 p-2 flex flex-col items-center justify-center"
-                          >
-                            <img src={getAvatarSrc(ch.id)} alt={ch.name} className="w-20 h-20 rounded-xl object-cover" />
-                            <span className="text-xs text-[#FFFDF7] mt-1.5">{ch.name}</span>
-                          </div>
-                        ))
-                      )}
+                      {slotStage === 1
+                        ? Array.from({ length: 9 }).flatMap((_, r) =>
+                            activeCharacters.map(ch => (
+                              <div
+                                key={`${r}-${ch.id}`}
+                                className="w-[112px] h-[132px] shrink-0 rounded-2xl bg-[#132644]/90 border border-white/15 p-2 flex flex-col items-center justify-center"
+                              >
+                                <img src={getAvatarSrc(ch.id)} alt={ch.name} className="w-20 h-20 rounded-xl object-cover" />
+                                <span className="text-xs text-[#FFFDF7] mt-1.5">{ch.name}</span>
+                              </div>
+                            ))
+                          )
+                        : Array.from({ length: 9 }).flatMap((_, r) =>
+                            KEYWORDS.map(kw => (
+                              <div
+                                key={`${r}-${kw.word}`}
+                                className="w-[112px] h-[132px] shrink-0 rounded-2xl bg-[#132644]/90 border border-[#FDE8B0]/25 p-2 flex flex-col items-center justify-center"
+                              >
+                                <span className="text-4xl">{kw.emoji}</span>
+                                <span className="text-base font-extrabold text-[#FDE8B0] mt-2">{kw.word}</span>
+                              </div>
+                            ))
+                          )}
                     </div>
                   </div>
                 ) : (
@@ -1184,7 +1198,7 @@ export default function ShhcretApp() {
             ) : (
               <div className="space-y-3.5 max-w-md mx-auto">
                 <div className="grid grid-cols-2 gap-3">
-                  {/* Me */}
+                  {/* Me (Animal Avatar + Real Name) */}
                   <button
                     type="button"
                     onClick={() => toggleRevealCard('me')}
@@ -1192,28 +1206,28 @@ export default function ShhcretApp() {
                   >
                     {!memState?.revealed.me ? (
                       <div className="w-full h-full relative">
-                        <img src="/assets/cards/gift_closed_tall.webp" alt="내 캐릭터 선물상자" className="w-full h-full object-cover" />
+                        <img src="/assets/cards/gift_closed_tall.webp" alt="내 프로필 선물상자" className="w-full h-full object-cover" />
                         <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#0B172A]/75 border border-[#FDE8B0]/50 text-[11px] text-[#A7F3D0] shadow">
-                          내 캐릭터
+                          내 프로필
                         </span>
                       </div>
                     ) : (
                       <div className="w-full h-full relative animate-pop">
                         <img src="/assets/cards/gift_open_tall.webp" alt="열린 카드" className="w-full h-full object-cover" />
                         <div className="absolute inset-0 flex flex-col items-center justify-center px-4 pt-3 pb-2">
-                          <span className="text-[11px] text-[#8F2222] mb-1">내 캐릭터</span>
+                          <span className="text-[11px] text-[#8F2222] mb-1">내 프로필</span>
                           <img
                             src={getAvatarSrc(getCharByName(myAssign?.myCharName).id)}
-                            alt={myAssign?.myCharName}
+                            alt={appState.name || ''}
                             className="w-[82%] aspect-square rounded-2xl border-2 border-[#D4A353] object-cover shadow-md"
                           />
-                          <div className="mt-2 text-lg sm:text-xl text-[#4A2511] tracking-widest font-extrabold">{myAssign?.myCharName}</div>
+                          <div className="mt-2 text-lg sm:text-xl text-[#4A2511] tracking-widest font-extrabold">{appState.name}</div>
                         </div>
                       </div>
                     )}
                   </button>
 
-                  {/* Partner */}
+                  {/* Secret Keyword */}
                   <button
                     type="button"
                     onClick={() => toggleRevealCard('partner')}
@@ -1221,22 +1235,21 @@ export default function ShhcretApp() {
                   >
                     {!memState?.revealed.partner ? (
                       <div className="w-full h-full relative">
-                        <img src="/assets/cards/gift_closed_tall.webp" alt="내 짝꿍 선물상자" className="w-full h-full object-cover" />
+                        <img src="/assets/cards/gift_closed_tall.webp" alt="비밀 키워드 선물상자" className="w-full h-full object-cover" />
                         <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#0B172A]/75 border border-[#FDE8B0]/50 text-[11px] text-[#FDE8B0] shadow">
-                          내 짝꿍
+                          비밀 키워드
                         </span>
                       </div>
                     ) : (
                       <div className="w-full h-full relative animate-pop">
                         <img src="/assets/cards/gift_open_tall.webp" alt="열린 카드" className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 pt-3 pb-2">
-                          <span className="text-[11px] text-[#8F2222] mb-1">내 짝꿍</span>
-                          <img
-                            src={getAvatarSrc(getCharByName(myAssign?.partnerCharName).id)}
-                            alt={myAssign?.partnerCharName}
-                            className="w-[82%] aspect-square rounded-2xl border-2 border-[#D4A353] object-cover shadow-md"
-                          />
-                          <div className="mt-2 text-lg sm:text-xl text-[#4A2511] tracking-widest font-extrabold">{myAssign?.partnerCharName}</div>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 pt-3 pb-2 text-center">
+                          <span className="text-[11px] text-[#8F2222] mb-2">내 비밀 키워드</span>
+                          <div className="w-[74%] aspect-square rounded-2xl bg-[#132644] border-2 border-[#D4A353] flex flex-col items-center justify-center shadow-md">
+                            <span className="text-4xl">{myKeywordInfo?.emoji || '🔑'}</span>
+                            <span className="mt-2 text-2xl font-extrabold text-[#FDE8B0]">{myAssign?.partnerCharName}</span>
+                          </div>
+                          <div className="mt-2 text-[10px] text-[#6B3E1E] font-semibold">같은 키워드가 짝꿍!</div>
                         </div>
                       </div>
                     )}
@@ -1295,7 +1308,7 @@ export default function ShhcretApp() {
               </button>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-[#FDE8B0] bg-white/10 px-3 py-1.5 rounded-full">
-                  내 닉네임: {hasDrawn ? myAssign?.myCharName : '아직 미정'}
+                  내 이름: {appState.name}
                 </span>
               </div>
             </div>
@@ -1304,10 +1317,10 @@ export default function ShhcretApp() {
               <div className="px-4 py-3 border-b border-white/15 bg-white/5 flex items-center justify-between shrink-0">
                 <div>
                   <h2 className="text-base text-[#FFFDF7]">
-                    🤫 동물 친구들 단톡방 <span className="text-xs text-[#FDE8B0] ml-1">{activeCharacters.length}</span>
+                    🤫 청년부 단톡방 <span className="text-xs text-[#FDE8B0] ml-1">{(appState.members || []).length}</span>
                   </h2>
                   <p className="text-[11px] text-[#CBD5E1]">
-                    프사를 누르면 <strong>마피아 추리 수첩</strong> · 말풍선을 누르면 <strong>답장/공감</strong>
+                    프사를 누르면 <strong>미션 추리 수첩</strong> · 말풍선을 누르면 <strong>답장/공감</strong>
                   </p>
                 </div>
               </div>
@@ -1318,10 +1331,9 @@ export default function ShhcretApp() {
                   (appState.chatMessages || []).map((m, idx, arr) => {
                     const prev = idx > 0 ? arr[idx - 1] : null;
                     const showDate = !prev || prev.date !== m.date;
-                    const isMe = hasDrawn && m.nick === myAssign?.myCharName;
-                    const isPartner = hasDrawn && m.nick === myAssign?.partnerCharName;
+                    const isMe = m.nick === appState.name;
                     const isGrouped = prev && prev.date === m.date && prev.nick === m.nick;
-                    const ch = getCharByName(m.nick);
+                    const avatarId = getMemberAvatarId(m.nick);
 
                     return (
                       <React.Fragment key={m.id}>
@@ -1338,25 +1350,23 @@ export default function ShhcretApp() {
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setDeductTargetNick(ch.name);
+                                  setDeductTargetNick(m.nick);
                                   setDeductOpen(true);
                                 }}
                                 className="shrink-0 mt-0.5 focus:outline-none hover:scale-105 transition"
                               >
                                 <img
-                                  src={getAvatarSrc(ch.id)}
-                                  alt={ch.name}
-                                  className={`w-10 h-10 rounded-xl object-cover border-2 ${
-                                    isPartner ? 'border-[#E8B94B]' : 'border-white/25'
-                                  }`}
+                                  src={getAvatarSrc(avatarId)}
+                                  alt={m.nick}
+                                  className="w-10 h-10 rounded-xl object-cover border-2 border-white/25"
                                 />
                               </button>
                             ))}
 
                           <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-[76%]`}>
                             {!isMe && !isGrouped && (
-                              <span className={`text-[11px] mb-1 ${isPartner ? 'text-[#FDE8B0]' : 'text-[#CBD5E1]'}`}>
-                                {ch.name} {isPartner ? '· 내 짝꿍' : ''}
+                              <span className="text-[11px] mb-1 text-[#CBD5E1]">
+                                {m.nick}
                               </span>
                             )}
                             <div className={`flex items-end gap-1.5 ${isMe ? 'flex-row-reverse' : ''}`}>
@@ -1366,8 +1376,6 @@ export default function ShhcretApp() {
                                 className={`text-left px-3.5 py-2 rounded-2xl text-sm transition ${
                                   isMe
                                     ? 'bg-[#E8B94B] text-[#2A1B0E]'
-                                    : isPartner
-                                    ? 'bg-white/20 text-[#FFFDF7] border border-[#E8B94B]/55'
                                     : 'bg-white/15 text-[#FFFDF7] border border-white/15'
                                 }`}
                               >
@@ -1408,7 +1416,7 @@ export default function ShhcretApp() {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setReplyTarget({ nick: ch.name, text: m.text });
+                                    setReplyTarget({ nick: m.nick, text: m.text });
                                     setActiveMsgMenuId(null);
                                   }}
                                   className="px-2 text-[11px] text-[#FDE8B0] font-bold"
@@ -1442,7 +1450,7 @@ export default function ShhcretApp() {
                   value={chatInput}
                   onChange={e => setChatInput(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && sendChatMessage()}
-                  placeholder={hasDrawn ? '익명 동물 이름으로 대화해요...' : '먼저 내 캐릭터를 뽑아주세요'}
+                  placeholder={hasDrawn ? '키워드 힌트나 미션 대화를 나눠보세요...' : '먼저 키워드와 미션을 뽑아주세요'}
                   disabled={!hasDrawn}
                   className="flex-1 px-4 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-sm text-[#FFFDF7] placeholder-[#94A3B8] focus:outline-none focus:border-[#E8B94B]"
                 />
@@ -1494,7 +1502,7 @@ export default function ShhcretApp() {
                 </div>
 
                 <p className="text-center text-xs text-[#F8E7C9] -mt-1 drop-shadow">
-                  {hasDrawn ? `내 짝꿍(${myAssign?.partnerCharName})에게 하루 한 통 마음을 전해보세요` : '내 짝꿍에게 하루 한 통 마음을 전해보세요'}
+                  마음을 전하고 싶은 친구에게 하루 한 통 익명 편지를 보내보세요
                 </p>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -1502,13 +1510,12 @@ export default function ShhcretApp() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (!hasDrawn) return showToast('먼저 [내 짝꿍]에서 뽑기를 완료해 주세요!');
-                        if (appState.sentToday) return showToast('오늘은 이미 편지를 보냈어요! 새벽 4시 이후에 다시 쓸 수 있어요.');
+                        if (!hasDrawn) return showToast('먼저 [내 프로필]에서 뽑기를 완료해 주세요!');
                         setMailboxMode('write');
                       }}
                       style={{ containerType: 'inline-size' }}
                       className={`ac-btn relative group w-full rounded-xl overflow-hidden shadow-xl focus:outline-none text-center block ${
-                        appState.sentToday ? 'opacity-75' : ''
+                        ''
                       }`}
                     >
                       <img src="/assets/ui2/card_write.webp" alt="편지 작성하기" className="w-full h-auto block" />
@@ -1521,12 +1528,8 @@ export default function ShhcretApp() {
                         </div>
                       </div>
                     </button>
-                    <span
-                      className={`px-3 py-0.5 rounded-full text-[11px] font-bold shadow ${
-                        appState.sentToday ? 'bg-[#D6C7AE] text-[#5C4633]' : 'bg-[#E8B94B] text-[#3D2717]'
-                      }`}
-                    >
-                      {appState.sentToday ? '작성 완료' : '오늘 1/1'}
+                    <span className="px-3 py-0.5 rounded-full text-[11px] font-bold shadow bg-[#E8B94B] text-[#3D2717]">
+                      {(appState.sentTodayTo || []).length > 0 ? `오늘 ${(appState.sentTodayTo || []).length}명 발송` : '1인 1일 1통'}
                     </span>
                   </div>
 
@@ -1559,7 +1562,7 @@ export default function ShhcretApp() {
 
                 <div className="flex items-center justify-between text-[11px] text-[#E6D2B5] bg-black/35 rounded-xl px-3 py-2">
                   <span>📅 12월 {logicalDay}일 (새벽 4시 기준)</span>
-                  <span className="text-[#FDE8B0]/80">하루 1통 발송 가능</span>
+                  <span className="text-[#FDE8B0]/80">같은 사람에게 하루 1통</span>
                 </div>
               </div>
             )}
@@ -1572,7 +1575,7 @@ export default function ShhcretApp() {
                 <div className="flex items-center justify-between bg-[#2A170C]/80 px-3.5 py-2 rounded-xl border border-[#8C6239]/50">
                   <span className="text-sm text-[#FDE8B0]">✍️ 편지 작성하기</span>
                   <span className="text-[11px] text-[#D8C3A5]">
-                    To. {myAssign?.partnerCharName} / Feat. {myAssign?.myCharName}
+                    To. {letterToUser || otherMembers[0] || '친구'} / Feat. 비밀 친구
                   </span>
                 </div>
 
@@ -1635,6 +1638,24 @@ export default function ShhcretApp() {
                   </div>
                 )}
 
+                <div className="flex items-center gap-2 bg-[#24140A]/90 px-3 py-2 rounded-xl border border-[#6E492D]">
+                  <span className="text-xs font-bold text-[#FDE8B0] shrink-0">💌 받는 사람</span>
+                  <select
+                    value={letterToUser || otherMembers[0] || ''}
+                    onChange={e => setLetterToUser(e.target.value)}
+                    className="flex-1 rounded-lg bg-[#3A2212] border border-[#8C6239] px-2.5 py-1.5 text-xs font-bold text-[#FFFDF7] outline-none"
+                  >
+                    {otherMembers.map(m => {
+                      const already = (appState.sentTodayTo || []).includes(m);
+                      return (
+                        <option key={m} value={m} disabled={already}>
+                          {m}{already ? ' (오늘 발송 완료)' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
                 <div
                   className="relative rounded-2xl overflow-hidden shadow-2xl border-2 border-[#3E2414] w-full flex flex-col bg-cover bg-center"
                   style={{
@@ -1647,12 +1668,12 @@ export default function ShhcretApp() {
                     className="relative z-10 font-bold text-[#6D281F] select-none shrink-0"
                     style={{ fontFamily: curFont.css, fontSize: curFont.edgeSize, paddingLeft: curPaper.toLeft }}
                   >
-                    To. {myAssign?.partnerCharName}
+                    To. {letterToUser || otherMembers[0] || '친구'}
                   </div>
                   <textarea
                     value={noteContent}
                     onChange={e => setNoteContent(e.target.value)}
-                    placeholder="내 짝꿍에게 따뜻한 마음을 적어보세요..."
+                    placeholder="따뜻한 마음이나 성경 구절을 적어보세요..."
                     className="relative z-10 w-full flex-1 min-h-0 my-2.5 bg-transparent text-[#2B1E16] placeholder-[#8C755B]/75 focus:outline-none resize-none leading-relaxed overflow-y-auto wood-scroll"
                     style={{ fontFamily: curFont.css, fontSize: curFont.bodySize, lineHeight: `${curFont.lineHeight}px` }}
                   />
@@ -1660,7 +1681,7 @@ export default function ShhcretApp() {
                     className="relative z-10 text-right font-bold text-[#4F3A2B] select-none shrink-0"
                     style={{ fontFamily: curFont.css, fontSize: curFont.edgeSize, paddingRight: curPaper.featRight }}
                   >
-                    Feat. {myAssign?.myCharName}
+                    Feat. 비밀 친구
                   </div>
                 </div>
 
@@ -1706,7 +1727,7 @@ export default function ShhcretApp() {
                                   isReceived ? 'bg-[#8B1E2B] text-[#FDE8B0]' : 'bg-[#24140A]/85 text-[#D8C3A5]'
                                 }`}
                               >
-                                {isReceived ? '📩 짝꿍이 보낸 편지' : '📤 내가 보낸 편지'} · {m.day}
+                                {isReceived ? '📩 익명의 비밀 편지' : `📤 ${m.toUser || '친구'}에게 보낸 편지`} · {m.day}
                               </span>
                               {isUnread && (
                                 <span className="px-2 py-0.5 rounded-full bg-[#E8B94B] text-[#2B1E16] text-[10px] font-bold shadow animate-pulse">
@@ -1757,98 +1778,70 @@ export default function ShhcretApp() {
                 type="button"
                 onClick={() => {
                   if (!myAssign) return;
-                  setDeductTargetNick(myAssign.partnerCharName);
+                  setDeductTargetNick('__partner__');
                   setDeductOpen(true);
                 }}
-                className="col-span-7 group relative rounded-2xl border border-[#FDE8B0]/45 bg-[#0E1B34]/85 p-2.5 text-left shadow-lg backdrop-blur-sm transition hover:border-[#E8B94B]"
+                className="col-span-6 group relative rounded-2xl border border-[#FDE8B0]/45 bg-[#0E1B34]/85 p-3 text-left shadow-lg backdrop-blur-sm transition hover:border-[#E8B94B] flex flex-col justify-between"
               >
-                <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#070E1E]">
-                  <img
-                    src={getAvatarSrc(getCharByName(myAssign?.partnerCharName).id)}
-                    alt="내 짝꿍"
-                    className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
-                  />
-                  <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-[#FDE8B0]">내 짝꿍</span>
-                  {myAssign && appState.deductions?.[myAssign.partnerCharName]?.finalGuess && (
-                    <span className="absolute right-2 top-2 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
-                      ✓ {appState.deductions[myAssign.partnerCharName].finalGuess}
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-[#E8B94B]/20 px-2 py-0.5 text-[10px] font-bold text-[#FDE8B0]">내 짝꿍 맞히기</span>
+                  {partnerGuess && (
+                    <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                      ✓ {partnerGuess}
                     </span>
                   )}
                 </div>
-                <div className="mt-2 flex items-center justify-between px-0.5">
-                  <div>
-                    <p className="text-sm font-extrabold text-[#FFFDF7]">{myAssign?.partnerCharName || '미배정'}</p>
-                    <p className="text-[10px] text-[#FDE8B0]/80">눌러서 추리 · 결정</p>
+                <div className="my-2 flex items-center gap-2.5">
+                  <div className="w-12 h-12 rounded-xl bg-[#132644] border border-[#FDE8B0]/30 flex items-center justify-center text-2xl shrink-0">
+                    {myKeywordInfo?.emoji || '🔑'}
                   </div>
-                  <span className="text-xs text-[#E8B94B]">›</span>
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-[#CBD5E1]">내 키워드: <strong className="text-[#FDE8B0]">{myAssign?.partnerCharName || '미배정'}</strong></div>
+                    <p className="text-sm font-extrabold text-[#FFFDF7] truncate mt-0.5">{partnerGuess || '누구일까요?'}</p>
+                  </div>
                 </div>
+                <span className="text-[10px] font-semibold text-[#E8B94B]">눌러서 추리 · 선택 ›</span>
               </button>
 
-              <div className="col-span-5 flex flex-col gap-2.5">
+              <div className="col-span-6 flex flex-col justify-between rounded-2xl border border-white/15 bg-[#0E1B34]/85 p-3 shadow-lg backdrop-blur-sm">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-[#CBD5E1]">내 개인 미션</span>
+                  <span className={`text-[9px] font-bold ${memState?.ownMissionCompleted ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    {memState?.ownMissionCompleted ? '완료됨' : '진행 중'}
+                  </span>
+                </div>
+                <p className="my-1.5 line-clamp-3 text-[11px] leading-snug text-[#FFFDF7]/90">{myAssign?.mission || '-'}</p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setTempMissionGuess(memState?.partnerMissionGuess || MISSIONS[0]);
-                    setShowMissionModal(true);
+                  onClick={async () => {
+                    await fetch('/api/secret', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'toggleOwnMission', completed: !memState?.ownMissionCompleted }),
+                    });
+                    await fetchState();
                   }}
-                  className="flex-1 flex flex-col justify-between rounded-2xl border border-[#FDE8B0]/35 bg-[#122040]/85 p-3 text-left shadow-lg backdrop-blur-sm transition hover:border-[#E8B94B]"
+                  className={`w-full rounded-lg py-1.5 text-[10px] font-bold transition ${
+                    memState?.ownMissionCompleted ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/10 text-[#FDE8B0] hover:bg-white/20'
+                  }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="rounded-full bg-[#E8B94B]/20 px-2 py-0.5 text-[10px] font-bold text-[#FDE8B0]">짝꿍 미션</span>
-                    {memState?.partnerMissionGuess && (
-                      <span className="rounded-full bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-white">완료</span>
-                    )}
-                  </div>
-                  <p className="my-1.5 line-clamp-2 text-[11px] font-bold leading-snug text-[#FFFDF7]">
-                    {memState?.partnerMissionGuess || '미션 고르기'}
-                  </p>
-                  <span className="text-[10px] font-semibold text-[#E8B94B]">눌러서 선택 ›</span>
+                  {memState?.ownMissionCompleted ? '✓ 완료 표시됨' : '완료 체크하기'}
                 </button>
-
-                <div className="flex-1 flex flex-col justify-between rounded-2xl border border-white/15 bg-[#0E1B34]/85 p-3 shadow-lg backdrop-blur-sm">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-[#CBD5E1]">내 미션</span>
-                    <span className={`text-[9px] font-bold ${memState?.ownMissionCompleted ? 'text-emerald-400' : 'text-slate-400'}`}>
-                      {memState?.ownMissionCompleted ? '완료됨' : '진행 중'}
-                    </span>
-                  </div>
-                  <p className="my-1 line-clamp-2 text-[10px] leading-snug text-[#FFFDF7]/85">{myAssign?.mission || '-'}</p>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await fetch('/api/secret', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'toggleOwnMission', completed: !memState?.ownMissionCompleted }),
-                      });
-                      await fetchState();
-                    }}
-                    className={`w-full rounded-lg py-1.5 text-[10px] font-bold transition ${
-                      memState?.ownMissionCompleted ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/10 text-[#FDE8B0] hover:bg-white/20'
-                    }`}
-                  >
-                    {memState?.ownMissionCompleted ? '✓ 완료 표시됨' : '완료 체크하기'}
-                  </button>
-                </div>
               </div>
             </div>
 
-            {/* 7-Rule Scoring Rubric */}
+            {/* Scoring Rubric */}
             {appState.config?.scoringWeights && (
               <div className="rounded-2xl border border-[#FDE8B0]/25 bg-[#0E1B34]/80 px-3.5 py-2.5 backdrop-blur-sm">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[11px] font-bold text-[#FDE8B0]">📊 점수 기준표</span>
-                  <span className="text-[10px] text-[#CBD5E1]/75">당일 순위 산정 기준</span>
+                  <span className="text-[10px] text-[#CBD5E1]/75">당일 정답 공개 기준</span>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5 text-[10px]">
                   {[
                     ['내 짝꿍 맞히기', appState.config.scoringWeights.partnerMatch],
-                    ['짝꿍 미션 맞히기', appState.config.scoringWeights.partnerMission],
-                    ['내 미션 성공', appState.config.scoringWeights.ownMissionSuccess],
-                    ['친구 1명 맞히기', appState.config.scoringWeights.otherMatch],
-                    ['편지 1통', appState.config.scoringWeights.letterSent],
-                    ['출석 1일', appState.config.scoringWeights.attendanceDay],
-                    ['내 정체 들킴(1명당)', appState.config.scoringWeights.caughtPenalty],
+                    ['타인 미션 맞히기', appState.config.scoringWeights.otherMatch],
+                    ['내 미션 들킴', appState.config.scoringWeights.caughtPenalty],
                   ].map(([label, val]) => (
                     <div key={String(label)} className="flex items-center justify-between rounded-lg bg-white/5 px-2 py-1 border border-white/10">
                       <span className="truncate text-[#CBD5E1]">{label}</span>
@@ -1862,37 +1855,38 @@ export default function ShhcretApp() {
             )}
 
             <div className="flex items-center justify-between px-1 pt-1">
-              <span className="text-xs font-semibold text-[#CBD5E1]">다른 친구들 (눌러서 추리 · 결정)</span>
+              <span className="text-xs font-semibold text-[#CBD5E1]">다른 사람 미션 추리 (눌러서 추리 · 저장)</span>
               <span className="text-[11px] font-bold text-[#FDE8B0]">
-                {secretGuessesCount} / {secretTargetsTotal} 결정됨
+                {missionGuessesCount}명 선택됨
               </span>
             </div>
 
             <div className="grid grid-cols-4 gap-2">
-              {otherChars.map(ch => {
-                const chosen = appState.deductions?.[ch.name]?.finalGuess || '';
+              {otherMembers.map(memberName => {
+                const chosenMission = appState.deductions?.[memberName]?.finalGuess || '';
+                const avatarId = getMemberAvatarId(memberName);
                 return (
                   <button
-                    key={ch.id}
+                    key={memberName}
                     type="button"
                     onClick={() => {
-                      setDeductTargetNick(ch.name);
+                      setDeductTargetNick(memberName);
                       setDeductOpen(true);
                     }}
                     className={`group relative overflow-hidden rounded-xl border ${
-                      chosen ? 'border-emerald-400/75 ring-1 ring-emerald-400/40' : 'border-white/15'
+                      chosenMission ? 'border-emerald-400/75 ring-1 ring-emerald-400/40' : 'border-white/15'
                     } bg-[#0E1B34]/85 p-1 text-center transition hover:border-[#E8B94B]`}
                   >
                     <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-[#070E1E]">
-                      <img src={getAvatarSrc(ch.id)} alt={ch.name} className="h-full w-full object-cover transition duration-200 group-hover:scale-105" />
-                      {chosen && (
+                      <img src={getAvatarSrc(avatarId)} alt={memberName} className="h-full w-full object-cover transition duration-200 group-hover:scale-105" />
+                      {chosenMission && (
                         <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[9px] font-bold text-white shadow">
                           ✓
                         </span>
                       )}
                     </div>
-                    <p className={`mt-1 truncate text-[10px] font-bold ${chosen ? 'text-emerald-200' : 'text-[#FFFDF7]'}`}>
-                      {chosen || ch.name}
+                    <p className={`mt-1 truncate text-[10px] font-bold ${chosenMission ? 'text-emerald-200' : 'text-[#FFFDF7]'}`}>
+                      {memberName}
                     </p>
                   </button>
                 );
@@ -1907,12 +1901,8 @@ export default function ShhcretApp() {
                 type="button"
                 disabled={!appState.config?.secretOpen || memState?.secretSubmitted}
                 onClick={async () => {
-                  if (secretGuessesCount < secretTargetsTotal || !memState?.partnerMissionGuess) {
-                    return showToast(
-                      `아직 남은 항목이 있어요! (인물 ${secretGuessesCount}/${secretTargetsTotal} · 짝꿍미션 ${
-                        memState?.partnerMissionGuess ? '완료' : '미선택'
-                      })`
-                    );
+                  if (!partnerGuess) {
+                    return showToast('먼저 내 짝꿍을 선택해 주세요!');
                   }
                   const res = await fetch('/api/secret', {
                     method: 'POST',
@@ -2094,6 +2084,8 @@ export default function ShhcretApp() {
         open={deductOpen}
         targetNick={deductTargetNick}
         members={appState.members || []}
+        memberAvatars={appState.memberAvatars}
+        myKeyword={myAssign?.partnerCharName}
         currentUser={appState.name || ''}
         entry={appState.deductions?.[deductTargetNick] || { memo: '', marks: {}, finalGuess: '' }}
         chatMessages={appState.chatMessages || []}
@@ -2119,7 +2111,7 @@ export default function ShhcretApp() {
                     listModalTab === 'chars' ? 'bg-[#E8B94B] text-[#2A1B0E]' : 'bg-white/10 text-[#FFFDF7]'
                   }`}
                 >
-                  🐾 캐릭터 ({activeCharacters.length})
+                  🔑 키워드 (9)
                 </button>
                 <button
                   type="button"
@@ -2141,14 +2133,15 @@ export default function ShhcretApp() {
             </div>
             <div className="p-4 overflow-y-auto space-y-2.5">
               {listModalTab === 'chars' ? (
-                <div className="grid grid-cols-2 gap-3">
-                  {activeCharacters.map(c => (
+                <div className="grid grid-cols-3 gap-2.5">
+                  {KEYWORDS.map(kw => (
                     <div
-                      key={c.id}
-                      className="rounded-2xl bg-[#0E1B34]/90 border border-[#FDE8B0]/25 p-2 text-center flex flex-col items-center gap-1.5 shadow"
+                      key={kw.word}
+                      className="rounded-2xl bg-[#0E1B34]/90 border border-[#FDE8B0]/25 p-3 text-center flex flex-col items-center gap-1 shadow"
                     >
-                      <img src={getAvatarSrc(c.id)} alt={c.name} className="w-full aspect-square rounded-xl object-cover" />
-                      <div className="text-sm font-bold text-[#FFFDF7] pb-0.5">{c.name}</div>
+                      <span className="text-3xl">{kw.emoji}</span>
+                      <div className="text-sm font-extrabold text-[#FDE8B0]">{kw.word}</div>
+                      <div className="text-[10px] text-[#CBD5E1]">{kw.verseHint}</div>
                     </div>
                   ))}
                 </div>
@@ -2252,7 +2245,7 @@ export default function ShhcretApp() {
                       className="font-bold text-[#6D281F] shrink-0"
                       style={{ fontFamily: f.css, fontSize: f.edgeSize, paddingLeft: p.toLeft }}
                     >
-                      {isRecv ? `To. ${myAssign?.myCharName}` : `To. ${myAssign?.partnerCharName}`}
+                      {isRecv ? `To. ${appState.name}` : `To. ${openingLetter.toUser || '친구'}`}
                     </div>
                     <div
                       className="my-2.5 flex-1 overflow-y-auto wood-scroll text-[#2B1E16] whitespace-pre-wrap"
@@ -2264,7 +2257,7 @@ export default function ShhcretApp() {
                       className="text-right font-bold text-[#4F3A2B] shrink-0"
                       style={{ fontFamily: f.css, fontSize: f.edgeSize, paddingRight: p.featRight }}
                     >
-                      {isRecv ? `Feat. ${myAssign?.partnerCharName}` : `Feat. ${myAssign?.myCharName}`}
+                      {isRecv ? 'Feat. 비밀 친구' : `Feat. ${appState.name}`}
                     </div>
                   </div>
                 );

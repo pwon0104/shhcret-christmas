@@ -14,6 +14,7 @@ export interface LetterItem {
   id: number;
   day: string;
   side: 'me' | 'partner';
+  toUser?: string;
   read: boolean;
   paperId: number;
   fontId: number;
@@ -46,8 +47,10 @@ export interface AppStateResponse {
     scoringWeights: ScoringWeights;
   };
   members?: string[];
+  memberAvatars?: Record<string, number>;
   activeCharacters?: CharacterInfo[];
   myAssignment?: {
+    myCharId?: number;
     myCharName: string;
     partnerCharName: string;
     mission: string;
@@ -63,6 +66,7 @@ export interface AppStateResponse {
   chatMessages?: ChatMessage[];
   letters?: LetterItem[];
   sentToday?: boolean;
+  sentTodayTo?: string[];
   attendanceDays?: number[];
   deductions?: Record<string, DeductionEntry>;
   adminRoster?: AdminRosterItem[];

@@ -178,9 +178,10 @@ export function AdminView({
                 ['partnerMatch', '내 짝꿍 맞히기'],
                 ['partnerMission', '짝꿍 미션 맞히기'],
                 ['ownMissionSuccess', '내 미션 성공'],
-                ['otherMatch', '친구 1명 맞히기'],
+                ['otherMatch', '다른 사람 미션 맞히기'],
                 ['letterSent', '편지 1통'],
                 ['attendanceDay', '출석 1일'],
+                ['caughtPenalty', '내 미션 들킴(1명당)'],
               ] as Array<[keyof ScoringWeights, string]>
             ).map(([k, label]) => (
               <label
@@ -594,7 +595,7 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
                     <p>
                       내가 챙겨준 짝꿍:{' '}
                       <strong className="text-[#FDE8B0]">
-                        {currentProfile.partnerCharName} ({currentProfile.partnerRealName})
+                        키워드 '{currentProfile.partnerCharName}' · {currentProfile.partnerRealName}
                       </strong>
                     </p>
                     <p>내 미션: {currentProfile.mission}</p>

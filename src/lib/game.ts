@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { CHARACTERS, MISSIONS } from './constants';
+import { CHARACTERS, KEYWORDS, MISSIONS } from './constants';
 
 const SESSION_SECRET = process.env.SESSION_SECRET || 'shhcret-christmas-2026-secret-key';
 
@@ -34,21 +34,69 @@ export function generateSeedAssignments(seedNum: number, membersList: string[]):
   const rng = mulberry32(seedNum);
   const chars = seededShuffle(CHARACTERS, rng);
   const missions = seededShuffle(MISSIONS, rng);
+  const keywords = seededShuffle(KEYWORDS, rng);
   const members = seededShuffle(membersList, rng);
   const rows: AssignmentRow[] = [];
-  for (let i = 0; i < members.length; i++) {
-    const partnerIdx = (i + 1) % members.length;
-    const myChar = chars[i % chars.length];
-    const partnerChar = chars[partnerIdx % chars.length];
-    rows.push({
-      member_name: members[i],
-      char_id: myChar.id,
-      char_name: myChar.name,
-      partner_char_name: partnerChar.name,
-      partner_real_name: members[partnerIdx],
-      mission: missions[i % missions.length],
-    });
+
+  let i = 0;
+  let pairIdx = 0;
+  while (i < members.length) {
+    const kw = keywords[pairIdx % keywords.length].word;
+    const remaining = members.length - i;
+
+    if (remaining === 3) {
+      // Odd member count: last 3 share the same keyword in a cycle
+      for (let k = 0; k < 3; k++) {
+        const idx = i + k;
+        const partnerIdx = i + ((k + 1) % 3);
+        const myChar = chars[idx % chars.length];
+        rows.push({
+          member_name: members[idx],
+          char_id: myChar.id,
+          char_name: myChar.name,
+          partner_char_name: kw,
+          partner_real_name: members[partnerIdx],
+          mission: missions[idx % missions.length],
+        });
+      }
+      i += 3;
+    } else if (remaining >= 2) {
+      const idxA = i;
+      const idxB = i + 1;
+      const charA = chars[idxA % chars.length];
+      const charB = chars[idxB % chars.length];
+      rows.push({
+        member_name: members[idxA],
+        char_id: charA.id,
+        char_name: charA.name,
+        partner_char_name: kw,
+        partner_real_name: members[idxB],
+        mission: missions[idxA % missions.length],
+      });
+      rows.push({
+        member_name: members[idxB],
+        char_id: charB.id,
+        char_name: charB.name,
+        partner_char_name: kw,
+        partner_real_name: members[idxA],
+        mission: missions[idxB % missions.length],
+      });
+      i += 2;
+    } else {
+      const myChar = chars[i % chars.length];
+      rows.push({
+        member_name: members[i],
+        char_id: myChar.id,
+        char_name: myChar.name,
+        partner_char_name: kw,
+        partner_real_name: members[0],
+        mission: missions[i % missions.length],
+      });
+      i += 1;
+    }
+    pairIdx++;
   }
+
   return rows;
 }
 

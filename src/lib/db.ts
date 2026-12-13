@@ -140,7 +140,7 @@ export async function calculateAllScores(sb: SupabaseClient) {
       const myGuesses = guessMap.get(m.name) || {};
       let score = 0;
 
-      if (a && myGuesses[a.partner_char_name] === a.partner_real_name) {
+      if (a && (myGuesses['__partner__'] === a.partner_real_name || myGuesses[a.partner_char_name] === a.partner_real_name)) {
         score += w.partnerMatch;
       }
       if (m.own_mission_completed) {
@@ -151,9 +151,9 @@ export async function calculateAllScores(sb: SupabaseClient) {
         score += w.partnerMission;
       }
       for (const other of members) {
-        if (other.name === m.name || (a && other.name === a.partner_real_name)) continue;
+        if (other.name === m.name) continue;
         const oa = assignMap.get(other.name);
-        if (oa && myGuesses[oa.char_name] === other.name) {
+        if (oa && myGuesses[other.name] === oa.mission) {
           score += w.otherMatch;
         }
       }
@@ -168,7 +168,7 @@ export async function calculateAllScores(sb: SupabaseClient) {
         for (const guesser of members) {
           if (guesser.name === m.name) continue;
           const gMap = guessMap.get(guesser.name) || {};
-          if (gMap[a.char_name] === m.name) {
+          if (gMap[m.name] === a.mission) {
             caughtCount++;
           }
         }

@@ -30,7 +30,7 @@ export async function POST(req: Request) {
       .insert({
         date_label: getKstDateLabel(),
         time_label: getKstTimeLabel(),
-        nick: assign.char_name,
+        nick: session.name,
         text,
         reply_to_json: replyToJson,
         reactions_json: '{}',
