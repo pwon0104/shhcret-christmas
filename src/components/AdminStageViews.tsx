@@ -311,7 +311,9 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
   const vpRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const offsetRef = useRef(0);
-  const rafRef = useRef<number | null>(null);
+  const idleRafRef = useRef<number | null>(null);
+  const spinRafRef = useRef<number | null>(null);
+  const vpWidthRef = useRef(320);
 
   useEffect(() => {
     fetch('/api/stage')
@@ -322,9 +324,21 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
       });
   }, []);
 
+  useEffect(() => {
+    const updateWidth = () => {
+      if (vpRef.current) vpWidthRef.current = vpRef.current.clientWidth || 320;
+    };
+    updateWidth();
+    window.addEventListener('resize', updateWidth);
+    return () => {
+      window.removeEventListener('resize', updateWidth);
+      if (spinRafRef.current) cancelAnimationFrame(spinRafRef.current);
+    };
+  }, []);
+
   const applyTransform = () => {
-    if (!stripRef.current || !vpRef.current) return;
-    const cx = (vpRef.current.clientWidth || 320) / 2;
+    if (!stripRef.current) return;
+    const cx = vpWidthRef.current / 2;
     const tx = cx - SLOT_CARD_W / 2 - offsetRef.current;
     stripRef.current.style.transform = `translate3d(${tx}px, 0, 0)`;
   };
@@ -347,6 +361,7 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
 
   useEffect(() => {
     if (phase !== 'slot' || spinning || stageMembers.length === 0) return;
+    if (vpRef.current) vpWidthRef.current = vpRef.current.clientWidth || 320;
     const cycleLen = stageMembers.length * SLOT_STEP_X;
     offsetRef.current = Math.random() * cycleLen;
     let lastTs = performance.now();
@@ -356,11 +371,14 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
       offsetRef.current += 95 * dt;
       if (offsetRef.current >= cycleLen * 2) offsetRef.current -= cycleLen;
       applyTransform();
-      rafRef.current = requestAnimationFrame(tick);
+      idleRafRef.current = requestAnimationFrame(tick);
     };
-    rafRef.current = requestAnimationFrame(tick);
+    idleRafRef.current = requestAnimationFrame(tick);
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (idleRafRef.current) {
+        cancelAnimationFrame(idleRafRef.current);
+        idleRafRef.current = null;
+      }
     };
   }, [phase, spinning, stageMembers.length]);
 
@@ -369,8 +387,16 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
 
   const handleSpin = () => {
     if (spinning || remainingMembers.length === 0) return;
+    if (vpRef.current) vpWidthRef.current = vpRef.current.clientWidth || 320;
+    if (idleRafRef.current) {
+      cancelAnimationFrame(idleRafRef.current);
+      idleRafRef.current = null;
+    }
+    if (spinRafRef.current) {
+      cancelAnimationFrame(spinRafRef.current);
+      spinRafRef.current = null;
+    }
     setSpinning(true);
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
 
     const picked = remainingMembers[Math.floor(Math.random() * remainingMembers.length)];
     const targetIdx = stageMembers.findIndex(m => m.realName === picked.realName);
@@ -387,8 +413,9 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
       offsetRef.current = startOff + (targetOff - startOff) * ease;
       applyTransform();
       if (t < 1) {
-        rafRef.current = requestAnimationFrame(tick);
+        spinRafRef.current = requestAnimationFrame(tick);
       } else {
+        spinRafRef.current = null;
         setSpinning(false);
         setCurrentNick(picked.realName);
         setRevealedNicks(prev => (prev.includes(picked.realName) ? prev : [...prev, picked.realName]));
@@ -397,7 +424,7 @@ export function StageView({ activeCharacters, onBack, showToast }: StageViewProp
         confetti({ particleCount: 45, spread: 55, origin: { y: 0.6 } });
       }
     };
-    rafRef.current = requestAnimationFrame(tick);
+    spinRafRef.current = requestAnimationFrame(tick);
   };
 
   const handleDrawPrize = () => {
