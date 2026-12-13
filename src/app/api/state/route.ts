@@ -16,7 +16,7 @@ export async function GET() {
   const [cfg, scoringWeights, { data: memberRowsData }, { data: assignRowsData }] = await Promise.all([
     getConfigMap(sb),
     getScoringWeights(sb),
-    sb.from('members').select('name, pin_hash, baby_photo_url, secret_submitted').order('created_at', { ascending: true }),
+    sb.from('members').select('name, pin_hash, baby_photo_url, secret_submitted, has_drawn').order('created_at', { ascending: true }),
     sb.from('assignments').select('member_name, char_id'),
   ]);
 
@@ -95,6 +95,7 @@ export async function GET() {
       scoringWeights,
     },
     members,
+    drawnMembers: (memberRows || []).filter(r => Boolean(r.has_drawn)).map(r => r.name),
     memberAvatars,
     activeCharacters,
     myAssignment: myAssign

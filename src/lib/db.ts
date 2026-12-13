@@ -151,7 +151,15 @@ export async function calculateAllScores(sb: SupabaseClient) {
       const myGuesses = guessMap.get(m.name) || {};
       let score = 0;
 
-      if (a && (myGuesses['__partner__'] === a.partner_real_name || myGuesses[a.partner_char_name] === a.partner_real_name)) {
+      const guessedPartner = myGuesses['__partner__'] || (a ? myGuesses[a.partner_char_name] : '');
+      const guessedPartnerAssign = guessedPartner ? assignMap.get(guessedPartner) : undefined;
+      if (
+        a &&
+        guessedPartner &&
+        guessedPartner !== m.name &&
+        (guessedPartner === a.partner_real_name ||
+          (guessedPartnerAssign && guessedPartnerAssign.partner_char_name === a.partner_char_name))
+      ) {
         score += w.partnerMatch;
       }
       if (m.own_mission_completed) {

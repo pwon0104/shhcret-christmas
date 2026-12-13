@@ -47,6 +47,7 @@ export interface AppStateResponse {
     scoringWeights: ScoringWeights;
   };
   members?: string[];
+  drawnMembers?: string[];
   memberAvatars?: Record<string, number>;
   activeCharacters?: CharacterInfo[];
   myAssignment?: {

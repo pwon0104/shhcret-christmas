@@ -11,7 +11,7 @@ import {
   MISSIONS,
   SEAL_LABELS,
 } from '@/lib/constants';
-import { BGM_TRACKS, isBgmPlayingNow, playSfx, setBgmMasterVolume, startBgmTrack, stopBgmTrack, SfxType } from '@/lib/audio';
+import { BGM_TRACKS, playSfx, SfxType } from '@/lib/audio';
 import { getBrowserSupabase } from '@/lib/supabaseClient';
 import { AdminView, StageView } from './AdminStageViews';
 import CorkDeductionModal from './CorkDeductionModal';
@@ -95,6 +95,7 @@ export default function ShhcretApp() {
   const [isMuted, setIsMuted] = useState(false);
   const [bgmPlaying, setBgmPlaying] = useState(false);
   const [showAudioMenu, setShowAudioMenu] = useState(false);
+  const bgmAudioRef = useRef<HTMLAudioElement>(null);
   const audioMenuRef = useRef<HTMLDivElement>(null);
 
   const triggerSfx = useCallback(
@@ -122,39 +123,42 @@ export default function ShhcretApp() {
     }
   }, []);
 
-  // Sync Web Audio BGM GainNode volume & mute state
+  // Sync audio element volume & mute state
   useEffect(() => {
-    setBgmMasterVolume(isMuted ? 0 : bgmVolume);
-  }, [bgmVolume, isMuted]);
+    const audio = bgmAudioRef.current;
+    if (!audio) return;
+    audio.volume = isMuted ? 0 : bgmVolume;
+    audio.muted = isMuted;
+  }, [bgmVolume, isMuted, bgmIndex]);
 
-  // Unlock and start Web Audio BGM on user interaction (works reliably on iOS Safari & mobile)
+  // Attempt autoplay on mount and unlock on first user interaction (mobile/desktop)
   useEffect(() => {
-    const trackSrc = (BGM_TRACKS[bgmIndex] || BGM_TRACKS[0]).src;
+    const audio = bgmAudioRef.current;
+    if (!audio) return;
 
-    const unlockAndPlay = () => {
+    const tryPlay = () => {
       if (isMuted) return;
-      if (!isBgmPlayingNow()) {
-        startBgmTrack(trackSrc, bgmVolume).then(ok => {
-          if (ok) setBgmPlaying(true);
-        });
+      audio
+        .play()
+        .then(() => setBgmPlaying(true))
+        .catch(() => {});
+    };
+
+    tryPlay();
+
+    const unlock = () => {
+      if (!isMuted && audio.paused) {
+        tryPlay();
       }
     };
 
-    unlockAndPlay();
-
-    window.addEventListener('pointerdown', unlockAndPlay, { passive: true });
-    window.addEventListener('keydown', unlockAndPlay, { passive: true });
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
     return () => {
-      window.removeEventListener('pointerdown', unlockAndPlay);
-      window.removeEventListener('keydown', unlockAndPlay);
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
     };
-  }, [isMuted, bgmIndex, bgmVolume]);
-
-  useEffect(() => {
-    return () => {
-      stopBgmTrack();
-    };
-  }, []);
+  }, [isMuted, bgmIndex]);
 
   // Close audio popover on outside click
   useEffect(() => {
@@ -172,28 +176,34 @@ export default function ShhcretApp() {
     triggerSfx('tap');
     setBgmIndex(idx);
     if (isMuted) setIsMuted(false);
-    const track = BGM_TRACKS[idx] || BGM_TRACKS[0];
-    startBgmTrack(track.src, bgmVolume).then(ok => {
-      if (ok) setBgmPlaying(true);
-    });
+    setTimeout(() => {
+      const audio = bgmAudioRef.current;
+      if (audio) {
+        audio.currentTime = 0;
+        audio
+          .play()
+          .then(() => setBgmPlaying(true))
+          .catch(() => {});
+      }
+    }, 30);
   };
 
   const handleVolumeChange = (val: number) => {
     const clamped = Math.min(1, Math.max(0, val));
     setBgmVolume(clamped);
     if (clamped > 0 && isMuted) setIsMuted(false);
-    setBgmMasterVolume(clamped);
     try {
       localStorage.setItem('shhcret_bgm_vol', String(clamped));
       if (clamped > 0) localStorage.setItem('shhcret_muted', 'false');
     } catch {
       // ignore
     }
-    if (clamped > 0 && !isBgmPlayingNow()) {
-      const track = BGM_TRACKS[bgmIndex] || BGM_TRACKS[0];
-      startBgmTrack(track.src, clamped).then(ok => {
-        if (ok) setBgmPlaying(true);
-      });
+    const audio = bgmAudioRef.current;
+    if (audio && audio.paused && clamped > 0) {
+      audio
+        .play()
+        .then(() => setBgmPlaying(true))
+        .catch(() => {});
     }
   };
 
@@ -205,12 +215,14 @@ export default function ShhcretApp() {
     } catch {
       // ignore
     }
-    setBgmMasterVolume(next ? 0 : bgmVolume);
-    if (!next && !isBgmPlayingNow()) {
-      const track = BGM_TRACKS[bgmIndex] || BGM_TRACKS[0];
-      startBgmTrack(track.src, bgmVolume).then(ok => {
-        if (ok) setBgmPlaying(true);
-      });
+    if (!next) {
+      const audio = bgmAudioRef.current;
+      if (audio && audio.paused) {
+        audio
+          .play()
+          .then(() => setBgmPlaying(true))
+          .catch(() => {});
+      }
     }
   };
 
@@ -784,6 +796,16 @@ export default function ShhcretApp() {
       >
 
 
+        {/* Background Music Element (Single random track looped infinitely) */}
+        <audio
+          ref={bgmAudioRef}
+          src={(BGM_TRACKS[bgmIndex] || BGM_TRACKS[0]).src}
+          loop
+          preload="auto"
+          onPlay={() => setBgmPlaying(true)}
+          onPause={() => setBgmPlaying(false)}
+        />
+
         {/* Top-Right Music Control Button & Popover */}
         <div ref={audioMenuRef} className="absolute top-3 right-3.5 z-50">
           <button
@@ -876,6 +898,9 @@ export default function ShhcretApp() {
                     +
                   </button>
                 </div>
+                <p className="text-[10px] text-[#CBD5E1]/75 leading-snug">
+                  * 아이폰은 음소거 버튼 또는 기기 음량으로 조절돼요
+                </p>
               </div>
             </div>
           )}
@@ -1151,7 +1176,7 @@ export default function ShhcretApp() {
                                 key={`${r}-${kw.word}`}
                                 className="w-[112px] h-[132px] shrink-0 rounded-2xl bg-[#132644]/90 border border-[#FDE8B0]/25 p-2 flex flex-col items-center justify-center"
                               >
-                                <span className="text-4xl">{kw.emoji}</span>
+                                <img src={getKeywordSrc(kw.id)} alt={kw.word} className="w-16 h-16 rounded-xl object-cover shadow" />
                                 <span className="text-base font-extrabold text-[#FDE8B0] mt-2">{kw.word}</span>
                               </div>
                             ))
@@ -1873,8 +1898,19 @@ export default function ShhcretApp() {
               </span>
             </div>
 
+            {(() => {
+              const drawnSet = new Set(appState.drawnMembers || []);
+              const visibleMembers = otherMembers.filter(n => drawnSet.has(n));
+              if (visibleMembers.length === 0) {
+                return (
+                  <div className="rounded-2xl border border-white/15 bg-[#0E1B34]/75 p-5 text-center text-xs text-[#CBD5E1]">
+                    아직 뽑기를 완료한 친구가 없어요. 내 프로필에서 뽑기를 완료한 친구부터 이곳에 나타납니다!
+                  </div>
+                );
+              }
+              return (
             <div className="grid grid-cols-4 gap-2">
-              {otherMembers.map(memberName => {
+              {visibleMembers.map(memberName => {
                 const chosenMission = appState.deductions?.[memberName]?.finalGuess || '';
                 const avatarId = getMemberAvatarId(memberName);
                 return (
@@ -1904,6 +1940,8 @@ export default function ShhcretApp() {
                 );
               })}
             </div>
+              );
+            })()}
 
             <div className="pt-2">
               {!appState.config?.secretOpen && (

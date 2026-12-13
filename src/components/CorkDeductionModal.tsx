@@ -236,7 +236,7 @@ export default function CorkDeductionModal({
               disabled={!canEditFinal}
               value={finalGuess}
               onChange={e => setFinalGuess(e.target.value)}
-              className="flex-1 rounded-xl border border-[#FDE8B0]/35 bg-[#0F2A1D] px-3 py-2 text-xs font-semibold text-[#FFFDF7] outline-none focus:border-[#E8B94B] disabled:opacity-50"
+              className="min-w-0 w-full flex-1 rounded-xl border border-[#FDE8B0]/35 bg-[#0F2A1D] px-3 py-2 text-xs font-semibold text-[#FFFDF7] outline-none focus:border-[#E8B94B] disabled:opacity-50"
             >
               {isPartnerMode ? (
                 <>
