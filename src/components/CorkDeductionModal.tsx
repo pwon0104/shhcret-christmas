@@ -94,10 +94,11 @@ export default function CorkDeductionModal({
           <div className="relative shrink-0 w-24 sm:w-28 bg-[#FDFBF5] p-1.5 pb-3.5 rounded-[4px] shadow-[0_10px_22px_rgba(0,0,0,0.45)] -rotate-2">
             <span className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-gradient-to-br from-rose-400 via-red-600 to-red-900 border border-red-950/40 shadow-[0_2px_4px_rgba(0,0,0,0.5)] z-10" />
             {isPartnerMode ? (
-              <div className="w-full aspect-square rounded-[2px] bg-[#132644] flex flex-col items-center justify-center text-center p-1">
-                <span className="text-3xl">{kwInfo?.emoji || '🔑'}</span>
-                <span className="text-sm font-extrabold text-[#FDE8B0] mt-1">{myKeyword || '?'}</span>
-              </div>
+              <img
+                src={`/assets/keywords/kw_${kwInfo?.id || 1}.webp`}
+                alt={myKeyword || '키워드'}
+                className="w-full aspect-square object-cover rounded-[2px] bg-[#132644]"
+              />
             ) : (
               <img src={avatarSrc} alt={targetNick} className="w-full aspect-square object-cover rounded-[2px] bg-[#EFE5D2]" />
             )}

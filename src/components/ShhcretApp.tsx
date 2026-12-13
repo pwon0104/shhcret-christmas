@@ -737,6 +737,7 @@ export default function ShhcretApp() {
 
   const getCharByName = (name?: string) => CHARACTERS.find(c => c.name === name) || CHARACTERS[0];
   const getAvatarSrc = (charId: number) => `/assets/avatars/avatar_${String(charId).padStart(2, '0')}.webp`;
+  const getKeywordSrc = (kwId: number) => `/assets/keywords/kw_${kwId}.webp`;
 
   const otherMembers = (appState.members || []).filter(m => m !== appState.name);
   const myKeywordInfo = KEYWORDS.find(k => k.word === myAssign?.partnerCharName);
@@ -1244,12 +1245,13 @@ export default function ShhcretApp() {
                       <div className="w-full h-full relative animate-pop">
                         <img src="/assets/cards/gift_open_tall.webp" alt="열린 카드" className="w-full h-full object-cover" />
                         <div className="absolute inset-0 flex flex-col items-center justify-center px-4 pt-3 pb-2 text-center">
-                          <span className="text-[11px] text-[#8F2222] mb-2">내 비밀 키워드</span>
-                          <div className="w-[74%] aspect-square rounded-2xl bg-[#132644] border-2 border-[#D4A353] flex flex-col items-center justify-center shadow-md">
-                            <span className="text-4xl">{myKeywordInfo?.emoji || '🔑'}</span>
-                            <span className="mt-2 text-2xl font-extrabold text-[#FDE8B0]">{myAssign?.partnerCharName}</span>
-                          </div>
-                          <div className="mt-2 text-[10px] text-[#6B3E1E] font-semibold">같은 키워드가 짝꿍!</div>
+                          <span className="text-[11px] text-[#8F2222] mb-1">내 비밀 키워드</span>
+                          <img
+                            src={getKeywordSrc(myKeywordInfo?.id || 1)}
+                            alt={myAssign?.partnerCharName}
+                            className="w-[82%] aspect-square rounded-2xl border-2 border-[#D4A353] object-cover shadow-md"
+                          />
+                          <div className="mt-2 text-lg sm:text-xl text-[#4A2511] tracking-widest font-extrabold">{myAssign?.partnerCharName}</div>
                         </div>
                       </div>
                     )}
@@ -1575,7 +1577,7 @@ export default function ShhcretApp() {
                 <div className="flex items-center justify-between bg-[#2A170C]/80 px-3.5 py-2 rounded-xl border border-[#8C6239]/50">
                   <span className="text-sm text-[#FDE8B0]">✍️ 편지 작성하기</span>
                   <span className="text-[11px] text-[#D8C3A5]">
-                    To. {letterToUser || otherMembers[0] || '친구'} / Feat. 비밀 친구
+                    To. {letterToUser || otherMembers[0] || '친구'} / From. 비밀 친구
                   </span>
                 </div>
 
@@ -1681,7 +1683,7 @@ export default function ShhcretApp() {
                     className="relative z-10 text-right font-bold text-[#4F3A2B] select-none shrink-0"
                     style={{ fontFamily: curFont.css, fontSize: curFont.edgeSize, paddingRight: curPaper.featRight }}
                   >
-                    Feat. 비밀 친구
+                    From. 비밀 친구
                   </div>
                 </div>
 
@@ -1792,9 +1794,11 @@ export default function ShhcretApp() {
                   )}
                 </div>
                 <div className="my-2 flex items-center gap-2.5">
-                  <div className="w-12 h-12 rounded-xl bg-[#132644] border border-[#FDE8B0]/30 flex items-center justify-center text-2xl shrink-0">
-                    {myKeywordInfo?.emoji || '🔑'}
-                  </div>
+                  <img
+                    src={getKeywordSrc(myKeywordInfo?.id || 1)}
+                    alt={myAssign?.partnerCharName || '키워드'}
+                    className="w-12 h-12 rounded-xl border border-[#FDE8B0]/30 object-cover shrink-0"
+                  />
                   <div className="min-w-0">
                     <div className="text-[11px] text-[#CBD5E1]">내 키워드: <strong className="text-[#FDE8B0]">{myAssign?.partnerCharName || '미배정'}</strong></div>
                     <p className="text-sm font-extrabold text-[#FFFDF7] truncate mt-0.5">{partnerGuess || '누구일까요?'}</p>
@@ -2139,7 +2143,7 @@ export default function ShhcretApp() {
                       key={kw.word}
                       className="rounded-2xl bg-[#0E1B34]/90 border border-[#FDE8B0]/25 p-3 text-center flex flex-col items-center gap-1 shadow"
                     >
-                      <span className="text-3xl">{kw.emoji}</span>
+                      <img src={getKeywordSrc(kw.id)} alt={kw.word} className="w-full aspect-square rounded-xl object-cover mb-1" />
                       <div className="text-sm font-extrabold text-[#FDE8B0]">{kw.word}</div>
                       <div className="text-[10px] text-[#CBD5E1]">{kw.verseHint}</div>
                     </div>
@@ -2257,7 +2261,7 @@ export default function ShhcretApp() {
                       className="text-right font-bold text-[#4F3A2B] shrink-0"
                       style={{ fontFamily: f.css, fontSize: f.edgeSize, paddingRight: p.featRight }}
                     >
-                      {isRecv ? 'Feat. 비밀 친구' : `Feat. ${appState.name}`}
+                      {isRecv ? 'From. 비밀 친구' : `From. ${appState.name}`}
                     </div>
                   </div>
                 );

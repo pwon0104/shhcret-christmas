@@ -6,6 +6,7 @@ export interface CharacterInfo {
 }
 
 export interface KeywordInfo {
+  id: number;
   word: string;
   emoji: string;
   verseHint: string;
@@ -39,15 +40,15 @@ export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
 };
 
 export const KEYWORDS: KeywordInfo[] = [
-  { word: '별', emoji: '⭐', verseHint: '마태복음 2:2' },
-  { word: '빛', emoji: '✨', verseHint: '요한복음 8:12' },
-  { word: '소금', emoji: '🧂', verseHint: '마태복음 5:13' },
-  { word: '나무', emoji: '🌳', verseHint: '시편 1:3' },
-  { word: '물', emoji: '💧', verseHint: '요한복음 4:14' },
-  { word: '길', emoji: '🛤️', verseHint: '요한복음 14:6' },
-  { word: '문', emoji: '🚪', verseHint: '요한복음 10:9' },
-  { word: '열매', emoji: '🍎', verseHint: '갈라디아서 5:22' },
-  { word: '돌', emoji: '🪨', verseHint: '시편 118:22' },
+  { id: 1, word: '별', emoji: '⭐', verseHint: '마태복음 2:2' },
+  { id: 2, word: '빛', emoji: '✨', verseHint: '요한복음 8:12' },
+  { id: 3, word: '소금', emoji: '🧂', verseHint: '마태복음 5:13' },
+  { id: 4, word: '나무', emoji: '🌳', verseHint: '시편 1:3' },
+  { id: 5, word: '물', emoji: '💧', verseHint: '요한복음 4:14' },
+  { id: 6, word: '길', emoji: '🛤️', verseHint: '요한복음 14:6' },
+  { id: 7, word: '문', emoji: '🚪', verseHint: '요한복음 10:9' },
+  { id: 8, word: '열매', emoji: '🍎', verseHint: '갈라디아서 5:22' },
+  { id: 9, word: '돌', emoji: '🪨', verseHint: '시편 118:22' },
 ];
 
 export const CHARACTERS: CharacterInfo[] = [
